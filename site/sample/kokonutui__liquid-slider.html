@@ -1,0 +1,1391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Liquid Slider from Kokonut UI, MIT. Notices: LICENCES.txt -->
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://esm.sh; style-src 'unsafe-inline' https://esm.sh; img-src * data: blob:; font-src * data:; media-src * data: blob:; connect-src https://esm.sh; worker-src blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liquid Slider · kokonutui</title>
+<script>
+  window.process = { env: { NODE_ENV: "production" }, browser: true };
+  // The sandbox has no storage; reading localStorage throws. Components get an in-memory stand-in.
+  for (const name of ["localStorage", "sessionStorage"]) {
+    let usable = false;
+    try { usable = !!window[name]; } catch {}
+    if (usable) continue;
+    const data = new Map();
+    const store = { get length() { return data.size; }, key: (i) => [...data.keys()][i] ?? null, getItem: (k) => (data.has(String(k)) ? data.get(String(k)) : null), setItem: (k, v) => void data.set(String(k), String(v)), removeItem: (k) => void data.delete(String(k)), clear: () => data.clear() };
+    try { Object.defineProperty(window, name, { value: store, configurable: true }); } catch {}
+  }
+  try { document.cookie; } catch { try { Object.defineProperty(document, "cookie", { get: () => "", set: () => {}, configurable: true }); } catch {} }
+  if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.classList.add("dark");
+  addEventListener("error", (e) => { try { parent.postMessage({ type: "motif:error", message: String(e.message || e.error) }, "*"); } catch {} });
+  addEventListener("unhandledrejection", (e) => { try { parent.postMessage({ type: "motif:error", message: String(e.reason && e.reason.message || e.reason) }, "*"); } catch {} });
+</script>
+<script type="importmap">{"imports":{"react":"https://esm.sh/react@%5E19.3.1","react-dom/client":"https://esm.sh/react-dom@%5E19.3.1/client?external=react","react/jsx-runtime":"https://esm.sh/react@%5E19.3.1/jsx-runtime","clsx":"https://esm.sh/clsx@%5E2.1.1?external=react,react-dom","tailwind-merge":"https://esm.sh/tailwind-merge@%5E3.7.3?external=react,react-dom","react-dom":"https://esm.sh/react-dom@%5E19.3.1?external=react"}}</script>
+<style>
+html { background: #fff; color: #0a0a0a; color-scheme: light; }
+html.dark { background: #0a0a0a; color: #fafafa; color-scheme: dark; }
+html, body { height: 100%; margin: 0; }
+/* A fixed height, so components that fill their parent have something to fill. Taller ones overflow and scroll. */
+#root { height: 100%; width: 100%; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: safe center; position: relative; }
+#root > * { flex-shrink: 0; }
+.motif-error { font: 12px/1.5 ui-monospace, monospace; color: #dc2626; white-space: pre-wrap; max-width: 90%; }
+</style>
+<style>/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
+@layer properties;
+@layer theme, base, components, utilities;
+@layer theme {
+  :root, :host {
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+      "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+      "Segoe UI Symbol", "Noto Color Emoji";
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+      "Courier New", monospace;
+    --color-sky-300: oklch(82.8% 0.111 230.318);
+    --color-sky-400: oklch(74.6% 0.16 232.661);
+    --color-sky-500: oklch(68.5% 0.169 237.323);
+    --color-zinc-50: oklch(98.5% 0 none);
+    --color-zinc-100: oklch(96.7% 0.001 286.375);
+    --color-zinc-200: oklch(92% 0.004 286.32);
+    --color-zinc-300: oklch(87.1% 0.006 286.286);
+    --color-zinc-400: oklch(70.5% 0.015 286.067);
+    --color-zinc-500: oklch(55.2% 0.016 285.938);
+    --color-zinc-700: oklch(37% 0.013 285.805);
+    --color-zinc-800: oklch(27.4% 0.006 286.033);
+    --color-zinc-900: oklch(21% 0.006 285.885);
+    --color-zinc-950: oklch(14.1% 0.005 285.823);
+    --color-white: #fff;
+    --spacing: 0.25rem;
+    --text-sm: 0.875rem;
+    --text-sm--line-height: calc(1.25 / 0.875);
+    --text-base: 1rem;
+    --text-base--line-height: calc(1.5 / 1);
+    --text-2xl: 1.5rem;
+    --text-2xl--line-height: calc(2 / 1.5);
+    --font-weight-medium: 500;
+    --tracking-tight: -0.025em;
+    --radius-3xl: 1.5rem;
+    --default-font-family: var(--font-sans);
+    --default-mono-font-family: var(--font-mono);
+  }
+}
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+  html, :host {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    font-family: var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
+    font-feature-settings: var(--default-font-feature-settings, normal);
+    font-variation-settings: var(--default-font-variation-settings, normal);
+    -webkit-tap-highlight-color: transparent;
+  }
+  hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+  abbr:where([title]) {
+    -webkit-text-decoration: underline dotted;
+    text-decoration: underline dotted;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  a {
+    color: inherit;
+    -webkit-text-decoration: inherit;
+    text-decoration: inherit;
+  }
+  b, strong {
+    font-weight: bolder;
+  }
+  code, kbd, samp, pre {
+    font-family: var(--default-mono-font-family, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
+    font-feature-settings: var(--default-mono-font-feature-settings, normal);
+    font-variation-settings: var(--default-mono-font-variation-settings, normal);
+    font-size: 1em;
+  }
+  small {
+    font-size: 80%;
+  }
+  sub, sup {
+    font-size: 75%;
+    line-height: 0;
+    position: relative;
+    vertical-align: baseline;
+  }
+  sub {
+    bottom: -0.25em;
+  }
+  sup {
+    top: -0.5em;
+  }
+  table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+  :-moz-focusring:where(:not(iframe)) {
+    outline: auto;
+  }
+  progress {
+    vertical-align: baseline;
+  }
+  summary {
+    display: list-item;
+  }
+  ol, ul, menu {
+    list-style: none;
+  }
+  img, svg, video, canvas, audio, iframe, embed, object {
+    display: block;
+    vertical-align: middle;
+  }
+  img, video {
+    max-width: 100%;
+    height: auto;
+  }
+  button, input, select, optgroup, textarea, ::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    border-radius: 0;
+    background-color: transparent;
+    opacity: 1;
+  }
+  :where(select:is([multiple], [size])) optgroup {
+    font-weight: bolder;
+  }
+  :where(select:is([multiple], [size])) optgroup option {
+    padding-inline-start: 20px;
+  }
+  ::file-selector-button {
+    margin-inline-end: 4px;
+  }
+  ::placeholder {
+    opacity: 1;
+  }
+  @supports (not (-webkit-appearance: -apple-pay-button))  or (contain-intrinsic-size: 1px) {
+    ::placeholder {
+      color: currentcolor;
+      @supports (color: color-mix(in lab, red, red)) {
+        color: color-mix(in oklab, currentcolor 50%, transparent);
+      }
+    }
+  }
+  textarea {
+    resize: vertical;
+  }
+  ::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+  ::-webkit-date-and-time-value {
+    min-height: 1lh;
+    text-align: inherit;
+  }
+  ::-webkit-datetime-edit {
+    display: inline-flex;
+  }
+  ::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+  }
+  ::-webkit-datetime-edit, ::-webkit-datetime-edit-year-field, ::-webkit-datetime-edit-month-field, ::-webkit-datetime-edit-day-field, ::-webkit-datetime-edit-hour-field, ::-webkit-datetime-edit-minute-field, ::-webkit-datetime-edit-second-field, ::-webkit-datetime-edit-millisecond-field, ::-webkit-datetime-edit-meridiem-field {
+    padding-block: 0;
+  }
+  ::-webkit-calendar-picker-indicator {
+    line-height: 1;
+  }
+  :-moz-ui-invalid {
+    box-shadow: none;
+  }
+  button, input:where([type="button"], [type="reset"], [type="submit"]), ::file-selector-button {
+    appearance: button;
+  }
+  ::-webkit-inner-spin-button, ::-webkit-outer-spin-button {
+    height: auto;
+  }
+  [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
+  }
+}
+@layer utilities {
+  .pointer-events-none {
+    pointer-events: none;
+  }
+  .absolute {
+    position: absolute;
+  }
+  .relative {
+    position: relative;
+  }
+  .static {
+    position: static;
+  }
+  .inset-0 {
+    inset: 0px;
+  }
+  .inset-x-0 {
+    inset-inline: 0px;
+  }
+  .top-0 {
+    top: 0px;
+  }
+  .container {
+    width: 100%;
+    @media (width >= 40rem) {
+      max-width: 40rem;
+    }
+    @media (width >= 48rem) {
+      max-width: 48rem;
+    }
+    @media (width >= 64rem) {
+      max-width: 64rem;
+    }
+    @media (width >= 80rem) {
+      max-width: 80rem;
+    }
+    @media (width >= 96rem) {
+      max-width: 96rem;
+    }
+  }
+  .mt-0\.5 {
+    margin-top: calc(var(--spacing) * 0.5);
+  }
+  .ml-1 {
+    margin-left: var(--spacing);
+  }
+  .cursor-grab {
+    cursor: grab;
+  }
+  .cursor-grabbing {
+    cursor: grabbing;
+  }
+  .touch-none {
+    touch-action: none;
+  }
+  .overflow-hidden {
+    overflow: hidden;
+  }
+  .rounded-3xl {
+    border-radius: var(--radius-3xl);
+  }
+  .border {
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+  }
+  .border-zinc-200 {
+    border-color: var(--color-zinc-200);
+  }
+  .bg-white {
+    background-color: var(--color-white);
+  }
+  .fill-none {
+    fill: none;
+  }
+  .fill-sky-300 {
+    fill: var(--color-sky-300);
+  }
+  .fill-sky-500 {
+    fill: var(--color-sky-500);
+  }
+  .fill-white\/25 {
+    fill: color-mix(in srgb, #fff 25%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      fill: color-mix(in oklab, var(--color-white) 25%, transparent);
+    }
+  }
+  .fill-zinc-50 {
+    fill: var(--color-zinc-50);
+  }
+  .fill-zinc-400 {
+    fill: var(--color-zinc-400);
+  }
+  .stroke-white\/50 {
+    stroke: color-mix(in srgb, #fff 50%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      stroke: color-mix(in oklab, var(--color-white) 50%, transparent);
+    }
+  }
+  .stroke-white\/60 {
+    stroke: color-mix(in srgb, #fff 60%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      stroke: color-mix(in oklab, var(--color-white) 60%, transparent);
+    }
+  }
+  .stroke-white\/70 {
+    stroke: color-mix(in srgb, #fff 70%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      stroke: color-mix(in oklab, var(--color-white) 70%, transparent);
+    }
+  }
+  .stroke-zinc-200 {
+    stroke: var(--color-zinc-200);
+  }
+  .stroke-zinc-300 {
+    stroke: var(--color-zinc-300);
+  }
+  .stroke-zinc-900\/25 {
+    stroke: color-mix(in srgb, oklch(21% 0.006 285.885) 25%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      stroke: color-mix(in oklab, var(--color-zinc-900) 25%, transparent);
+    }
+  }
+  .p-6 {
+    padding: calc(var(--spacing) * 6);
+  }
+  .text-2xl {
+    font-size: var(--text-2xl);
+    line-height: var(--tw-leading, var(--text-2xl--line-height));
+  }
+  .text-base {
+    font-size: var(--text-base);
+    line-height: var(--tw-leading, var(--text-base--line-height));
+  }
+  .text-sm {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+  .text-\[10px\] {
+    font-size: 10px;
+  }
+  .font-medium {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
+  .tracking-tight {
+    --tw-tracking: var(--tracking-tight);
+    letter-spacing: var(--tracking-tight);
+  }
+  .text-zinc-500 {
+    color: var(--color-zinc-500);
+  }
+  .text-zinc-900 {
+    color: var(--color-zinc-900);
+  }
+  .tabular-nums {
+    --tw-numeric-spacing: tabular-nums;
+    font-variant-numeric: var(--tw-ordinal, ) var(--tw-slashed-zero, ) var(--tw-numeric-figure, ) var(--tw-numeric-spacing, ) var(--tw-numeric-fraction, );
+  }
+  .outline-none {
+    --tw-outline-style: none;
+    outline-style: none;
+  }
+  .select-none {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .focus-visible\:outline-2:focus-visible {
+    outline-style: var(--tw-outline-style);
+    outline-width: 2px;
+  }
+  .focus-visible\:outline-offset-2:focus-visible {
+    outline-offset: 2px;
+  }
+  .focus-visible\:outline-zinc-400:focus-visible {
+    outline-color: var(--color-zinc-400);
+  }
+  .dark\:border-zinc-800:is(.dark *) {
+    border-color: var(--color-zinc-800);
+  }
+  .dark\:bg-zinc-950:is(.dark *) {
+    background-color: var(--color-zinc-950);
+  }
+  .dark\:fill-sky-400:is(.dark *) {
+    fill: var(--color-sky-400);
+  }
+  .dark\:fill-zinc-500:is(.dark *) {
+    fill: var(--color-zinc-500);
+  }
+  .dark\:fill-zinc-900\/60:is(.dark *) {
+    fill: color-mix(in srgb, oklch(21% 0.006 285.885) 60%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      fill: color-mix(in oklab, var(--color-zinc-900) 60%, transparent);
+    }
+  }
+  .dark\:stroke-white\/10:is(.dark *) {
+    stroke: color-mix(in srgb, #fff 10%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      stroke: color-mix(in oklab, var(--color-white) 10%, transparent);
+    }
+  }
+  .dark\:stroke-white\/30:is(.dark *) {
+    stroke: color-mix(in srgb, #fff 30%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      stroke: color-mix(in oklab, var(--color-white) 30%, transparent);
+    }
+  }
+  .dark\:stroke-zinc-700:is(.dark *) {
+    stroke: var(--color-zinc-700);
+  }
+  .dark\:stroke-zinc-800:is(.dark *) {
+    stroke: var(--color-zinc-800);
+  }
+  .dark\:text-zinc-100:is(.dark *) {
+    color: var(--color-zinc-100);
+  }
+  .dark\:text-zinc-400:is(.dark *) {
+    color: var(--color-zinc-400);
+  }
+}
+@property --tw-animation-delay {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0s;
+}
+@property --tw-animation-direction {
+  syntax: "*";
+  inherits: false;
+  initial-value: normal;
+}
+@property --tw-animation-duration {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-animation-fill-mode {
+  syntax: "*";
+  inherits: false;
+  initial-value: none;
+}
+@property --tw-animation-iteration-count {
+  syntax: "*";
+  inherits: false;
+  initial-value: 1;
+}
+@property --tw-enter-blur {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tw-enter-opacity {
+  syntax: "*";
+  inherits: false;
+  initial-value: 1;
+}
+@property --tw-enter-rotate {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tw-enter-scale {
+  syntax: "*";
+  inherits: false;
+  initial-value: 1;
+}
+@property --tw-enter-translate-x {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tw-enter-translate-y {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tw-exit-blur {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tw-exit-opacity {
+  syntax: "*";
+  inherits: false;
+  initial-value: 1;
+}
+@property --tw-exit-rotate {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tw-exit-scale {
+  syntax: "*";
+  inherits: false;
+  initial-value: 1;
+}
+@property --tw-exit-translate-x {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+@property --tw-exit-translate-y {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
+.dark {
+  --color-fd-background: #000;
+  --color-fd-card: #0a0a0a;
+  --color-fd-popover: #0a0a0a;
+  --color-fd-border: rgb(255 255 255 / 0.14);
+  --color-fd-accent: rgb(255 255 255 / 0.07);
+}
+.home-mono {
+  font-family: var(--font-home-mono), ui-monospace, monospace;
+}
+.docs-code, .docs-code pre {
+  font-family: var(--font-home-mono), ui-monospace, monospace;
+}
+.docs-code figcaption {
+  font-size: 12px;
+}
+.docs-code button {
+  border-radius: 0;
+  backdrop-filter: none;
+}
+@layer utilities {
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+  }
+  pre::-webkit-scrollbar {
+    display: none;
+  }
+  pre {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  input[type="text"], input[type="email"] {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+  }
+  table {
+    display: block;
+    max-width: fit-content;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .title {
+    text-wrap: balance;
+  }
+  .geist-mono {
+    font-family: var(--font-geist-mono);
+  }
+  .geist-sans {
+    font-family: var(--font-geist-sans);
+  }
+}
+button {
+  outline: none;
+  cursor: pointer;
+}
+@layer base {
+  :root {
+    --radius: 0.5rem;
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background-transparent: 0 0% 98%;
+  }
+  .dark {
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+}
+@media (min-width: 768px) {
+  #nd-page[data-full="true"] .preview-surface:not(.preview-surface-compact) {
+    padding: 0;
+    min-height: 70dvh;
+  }
+}
+@media (min-width: 80rem) {
+  #nd-docs-layout:has(#nd-page:not([data-full="true"])) {
+    --fd-toc-width: 268px;
+  }
+}
+.toc-headings-empty {
+  padding-top: 1rem;
+}
+.toc-headings-empty #toc-title, .toc-headings-empty #toc-title + div {
+  display: none;
+}
+:root {
+  --sidebar: hsl(0 0% 98%);
+  --sidebar-foreground: hsl(240 5.3% 26.1%);
+  --sidebar-primary: hsl(240 5.9% 10%);
+  --sidebar-primary-foreground: hsl(0 0% 98%);
+  --sidebar-accent: hsl(240 4.8% 95.9%);
+  --sidebar-accent-foreground: hsl(240 5.9% 10%);
+  --sidebar-border: hsl(220 13% 91%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+}
+.dark {
+  --sidebar: hsl(240 5.9% 10%);
+  --sidebar-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-primary: hsl(224.3 76.3% 48%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(240 3.7% 15.9%);
+  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-border: hsl(240 3.7% 15.9%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+}
+[role="dialog"] {
+  margin-bottom: 20px;
+}
+[data-vaul-drawer][data-vaul-drawer-direction="bottom"]::after {
+  height: 0px !important;
+}
+@property --tw-border-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
+}
+@property --tw-font-weight {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-tracking {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-ordinal {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-slashed-zero {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-figure {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-spacing {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-numeric-fraction {
+  syntax: "*";
+  inherits: false;
+}
+@property --tw-outline-style {
+  syntax: "*";
+  inherits: false;
+  initial-value: solid;
+}
+@layer properties {
+  @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
+    *, ::before, ::after, ::backdrop {
+      --tw-border-style: solid;
+      --tw-font-weight: initial;
+      --tw-tracking: initial;
+      --tw-ordinal: initial;
+      --tw-slashed-zero: initial;
+      --tw-numeric-figure: initial;
+      --tw-numeric-spacing: initial;
+      --tw-numeric-fraction: initial;
+      --tw-outline-style: solid;
+      --tw-animation-delay: 0s;
+      --tw-animation-direction: normal;
+      --tw-animation-duration: initial;
+      --tw-animation-fill-mode: none;
+      --tw-animation-iteration-count: 1;
+      --tw-enter-blur: 0;
+      --tw-enter-opacity: 1;
+      --tw-enter-rotate: 0;
+      --tw-enter-scale: 1;
+      --tw-enter-translate-x: 0;
+      --tw-enter-translate-y: 0;
+      --tw-exit-blur: 0;
+      --tw-exit-opacity: 1;
+      --tw-exit-rotate: 0;
+      --tw-exit-scale: 1;
+      --tw-exit-translate-x: 0;
+      --tw-exit-translate-y: 0;
+    }
+  }
+}
+
+</style>
+</head>
+<body class="bg-background text-foreground antialiased">
+<div id="root"></div>
+<script type="module">var __defProp = Object.defineProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
+// components/kokonutui/liquid-slider.tsx
+var liquid_slider_exports = {};
+__export(liquid_slider_exports, {
+  default: () => LiquidSlider
+});
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState
+} from "react";
+
+// lib/utils.ts
+import { clsx } from "clsx";
+import { twMerge } from "tailwind-merge";
+function cn(...inputs) {
+  return twMerge(clsx(inputs));
+}
+
+// components/kokonutui/liquid-slider.tsx
+import { jsx, jsxs } from "react/jsx-runtime";
+var WIDTH = 280;
+var HEIGHT = 360;
+var LEFT = 84;
+var RIGHT = 196;
+var CX = (LEFT + RIGHT) / 2;
+var RADIUS = (RIGHT - LEFT) / 2;
+var RY = 9;
+var RIM_Y = 104;
+var FLOOR_Y = 312;
+var EMPTY_Y = FLOOR_Y;
+var FULL_Y = RIM_Y + 16;
+var COLUMNS = 34;
+var STEP = 1 / 120;
+var SPREAD = 2600;
+var TENSION = 30;
+var DAMPING = 2.4;
+var VISCOSITY = 22;
+var MAX_WAVE = 16;
+var GRAB = 900;
+var GRAB_REACH = 2.6;
+var GRAB_MAX = 14;
+var STIR = 0.55;
+var LEVEL_STIFFNESS = 220;
+var LEVEL_DAMPING = 26;
+var MAX_BUBBLES = 14;
+var REST_EPSILON = 0.02;
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+function haptic() {
+  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+    navigator.vibrate(4);
+  }
+}
+var COLUMN_X = [];
+var DEPTH = [];
+for (let i = 0; i < COLUMNS; i++) {
+  const t = i / (COLUMNS - 1);
+  const x = LEFT + t * (RIGHT - LEFT);
+  COLUMN_X.push(Math.round(x * 100) / 100);
+  const u = (x - CX) / RADIUS;
+  DEPTH.push(Math.round(RY * Math.sqrt(Math.max(0, 1 - u * u)) * 100) / 100);
+}
+function levelToY(level) {
+  return EMPTY_Y - level * (EMPTY_Y - FULL_Y);
+}
+function f(n) {
+  return n.toFixed(2);
+}
+function surfacePath(levelY, heights) {
+  let d = "";
+  for (let i = 0; i < COLUMNS; i++) {
+    const y = Math.min(levelY + heights[i] - DEPTH[i], FLOOR_Y);
+    d += `${i === 0 ? "M" : "L"}${f(COLUMN_X[i])} ${f(y)}`;
+  }
+  for (let i = COLUMNS - 1; i >= 0; i--) {
+    const y = Math.min(levelY + heights[i] + DEPTH[i], FLOOR_Y + DEPTH[i]);
+    d += `L${f(COLUMN_X[i])} ${f(y)}`;
+  }
+  return `${d}Z`;
+}
+function bodyPath(levelY, heights) {
+  let d = "";
+  for (let i = 0; i < COLUMNS; i++) {
+    const y = Math.min(levelY + heights[i] + DEPTH[i], FLOOR_Y + DEPTH[i]);
+    d += `${i === 0 ? "M" : "L"}${f(COLUMN_X[i])} ${f(y)}`;
+  }
+  d += `L${RIGHT} ${FLOOR_Y} A${RADIUS} ${RY} 0 0 1 ${LEFT} ${FLOOR_Y}Z`;
+  return d;
+}
+function lipPath(levelY, heights) {
+  let d = "";
+  for (let i = 1; i < COLUMNS - 1; i++) {
+    const y = Math.min(levelY + heights[i] + DEPTH[i], FLOOR_Y + DEPTH[i]);
+    d += `${i === 1 ? "M" : "L"}${f(COLUMN_X[i])} ${f(y)}`;
+  }
+  return d;
+}
+function heightAt(heights, x) {
+  const t = clamp((x - LEFT) / (RIGHT - LEFT), 0, 1) * (COLUMNS - 1);
+  const i = Math.floor(t);
+  const j = Math.min(i + 1, COLUMNS - 1);
+  return heights[i] + (heights[j] - heights[i]) * (t - i);
+}
+var FLAT = new Float64Array(COLUMNS);
+var defaultFormat = (value) => value.toLocaleString("en-US");
+function LiquidSlider({
+  value: valueProp,
+  defaultValue = 1250,
+  onValueChange,
+  min = 0,
+  max = 2e3,
+  step = 50,
+  unit = "ml",
+  label = "Water today",
+  formatValue = defaultFormat,
+  className,
+  style,
+  ...props
+}) {
+  const [internal, setInternal] = useState(defaultValue);
+  const value = clamp(valueProp ?? internal, min, max);
+  const [dragging, setDragging] = useState(false);
+  const labelId = useId();
+  const surfaceRef = useRef(null);
+  const bodyRef = useRef(null);
+  const lipRef = useRef(null);
+  const bubblesRef = useRef([]);
+  const svgRef = useRef(null);
+  const fraction = (max - min > 0 ? (value - min) / (max - min) : 0) || 0;
+  const initialY = levelToY(fraction);
+  const sim = useRef({
+    heights: new Float64Array(COLUMNS),
+    speeds: new Float64Array(COLUMNS),
+    accels: new Float64Array(COLUMNS),
+    level: fraction,
+    levelSpeed: 0,
+    target: fraction,
+    bubbles: [],
+    raf: 0,
+    last: 0,
+    carry: 0,
+    // Pointer, while held: where it is, in drawing units, and its sideways
+    // speed.
+    held: false,
+    pointerId: -1,
+    px: 0,
+    py: 0,
+    pvx: 0,
+    lastPx: 0,
+    lastT: 0,
+    reduceMotion: false,
+    seed: 1
+  });
+  const latest = useRef({ value, min, max, step, onValueChange });
+  latest.current = { value, min, max, step, onValueChange };
+  const commit = useCallback(
+    (next) => {
+      const { min: lo, max: hi, step: inc } = latest.current;
+      const snapped = clamp(
+        Number((Math.round((next - lo) / inc) * inc + lo).toFixed(10)),
+        lo,
+        hi
+      );
+      if (snapped === latest.current.value) {
+        return;
+      }
+      const quarter = (hi - lo) / 4;
+      if (Math.floor((snapped - lo) / quarter) !== Math.floor((latest.current.value - lo) / quarter)) {
+        haptic();
+      }
+      latest.current.value = snapped;
+      if (valueProp === void 0) {
+        setInternal(snapped);
+      }
+      latest.current.onValueChange?.(snapped);
+    },
+    [valueProp]
+  );
+  const random = useCallback(() => {
+    const s = sim.current;
+    s.seed = s.seed * 16807 % 2147483647;
+    return s.seed / 2147483647;
+  }, []);
+  const draw = useCallback(() => {
+    const s = sim.current;
+    const y = levelToY(s.level);
+    surfaceRef.current?.setAttribute("d", surfacePath(y, s.heights));
+    bodyRef.current?.setAttribute("d", bodyPath(y, s.heights));
+    lipRef.current?.setAttribute("d", lipPath(y, s.heights));
+    for (let i = 0; i < MAX_BUBBLES; i++) {
+      const el = bubblesRef.current[i];
+      const b = s.bubbles[i];
+      if (!el) {
+        continue;
+      }
+      if (b) {
+        const wobble = Math.sin(b.phase) * 1.6;
+        el.setAttribute("cx", f(b.x + wobble));
+        el.setAttribute("cy", f(b.y));
+        el.setAttribute("r", f(b.r));
+        el.style.opacity = "1";
+      } else {
+        el.style.opacity = "0";
+      }
+    }
+  }, []);
+  const stepLevel = useCallback(() => {
+    const s = sim.current;
+    const force = (s.target - s.level) * LEVEL_STIFFNESS - s.levelSpeed * LEVEL_DAMPING;
+    s.levelSpeed += force * STEP;
+    s.level += s.levelSpeed * STEP;
+    if (s.levelSpeed > 0.5 && s.bubbles.length < MAX_BUBBLES && random() < s.levelSpeed * 0.05) {
+      s.bubbles.push({
+        x: LEFT + 10 + random() * (RIGHT - LEFT - 20),
+        y: FLOOR_Y + 2,
+        r: 1.2 + random() * 2,
+        speed: 40 + random() * 50,
+        phase: random() * Math.PI * 2
+      });
+    }
+  }, [random]);
+  const stepWaves = useCallback(() => {
+    const s = sim.current;
+    const { heights: h, speeds: v, accels: a } = s;
+    const levelY = levelToY(s.level);
+    let mean = 0;
+    for (let i = 0; i < COLUMNS; i++) {
+      const l = i === 0 ? 0 : i - 1;
+      const r = i === COLUMNS - 1 ? i : i + 1;
+      let accel = SPREAD * (h[l] + h[r] - 2 * h[i]) + VISCOSITY * (v[l] + v[r] - 2 * v[i]) - TENSION * h[i] - DAMPING * v[i];
+      if (s.held) {
+        const reach = (COLUMN_X[i] - s.px) / ((RIGHT - LEFT) / COLUMNS);
+        const weight = Math.exp(-(reach * reach) / (GRAB_REACH * GRAB_REACH));
+        const pull = clamp(s.py - (levelY + h[i]), -GRAB_MAX, GRAB_MAX);
+        accel += GRAB * pull * weight * 0.05;
+        accel -= STIR * s.pvx * ((i - (COLUMNS - 1) / 2) / COLUMNS) * 60;
+      }
+      a[i] = accel;
+    }
+    for (let i = 0; i < COLUMNS; i++) {
+      v[i] += a[i] * STEP;
+      h[i] = clamp(h[i] + v[i] * STEP, -MAX_WAVE, MAX_WAVE);
+      mean += h[i];
+    }
+    mean /= COLUMNS;
+    let energy = 0;
+    for (let i = 0; i < COLUMNS; i++) {
+      h[i] -= mean;
+      energy += Math.abs(h[i]) + Math.abs(v[i]) * STEP;
+    }
+    return energy / COLUMNS;
+  }, []);
+  const stepBubbles = useCallback(() => {
+    const s = sim.current;
+    const levelY = levelToY(s.level);
+    for (let i = s.bubbles.length - 1; i >= 0; i--) {
+      const b = s.bubbles[i];
+      b.y -= b.speed * STEP;
+      b.phase += STEP * 9;
+      if (b.y <= levelY + heightAt(s.heights, b.x) + 1) {
+        const col = Math.round((b.x - LEFT) / (RIGHT - LEFT) * (COLUMNS - 1));
+        s.speeds[clamp(col, 0, COLUMNS - 1)] -= 30 * b.r;
+        s.bubbles.splice(i, 1);
+      }
+    }
+  }, []);
+  const tick = useCallback(
+    (now) => {
+      const s = sim.current;
+      s.raf = 0;
+      const elapsed = s.last ? Math.min((now - s.last) / 1e3, 0.05) : STEP;
+      s.last = now;
+      s.carry += elapsed;
+      let energy = 0;
+      while (s.carry >= STEP) {
+        stepLevel();
+        energy = stepWaves();
+        stepBubbles();
+        s.carry -= STEP;
+      }
+      s.pvx *= 0.85;
+      draw();
+      const settled = !s.held && energy < REST_EPSILON && Math.abs(s.target - s.level) < 5e-4 && Math.abs(s.levelSpeed) < 1e-3 && s.bubbles.length === 0;
+      if (settled) {
+        s.level = s.target;
+        s.heights.fill(0);
+        s.speeds.fill(0);
+        s.last = 0;
+        draw();
+        return;
+      }
+      s.raf = requestAnimationFrame(tick);
+    },
+    [draw, stepBubbles, stepLevel, stepWaves]
+  );
+  const wake = useCallback(() => {
+    const s = sim.current;
+    if (s.reduceMotion) {
+      s.level = s.target;
+      s.levelSpeed = 0;
+      s.heights.fill(0);
+      s.speeds.fill(0);
+      s.bubbles.length = 0;
+      draw();
+      return;
+    }
+    if (!s.raf) {
+      s.raf = requestAnimationFrame(tick);
+    }
+  }, [draw, tick]);
+  useEffect(() => {
+    const s = sim.current;
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    s.reduceMotion = query.matches;
+    const onChange = () => {
+      s.reduceMotion = query.matches;
+    };
+    query.addEventListener("change", onChange);
+    const onVisibility = () => {
+      if (document.hidden && s.raf) {
+        cancelAnimationFrame(s.raf);
+        s.raf = 0;
+        s.last = 0;
+      } else if (!document.hidden) {
+        wake();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      query.removeEventListener("change", onChange);
+      document.removeEventListener("visibilitychange", onVisibility);
+      cancelAnimationFrame(s.raf);
+      s.raf = 0;
+    };
+  }, [wake]);
+  useEffect(() => {
+    const s = sim.current;
+    if (s.held) {
+      return;
+    }
+    if (Math.abs(s.target - fraction) > 1e-6) {
+      s.target = fraction;
+      wake();
+    }
+  }, [fraction, wake]);
+  const localPoint = (event) => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect) {
+      return { x: 0, y: 0 };
+    }
+    return {
+      x: (event.clientX - rect.left) / rect.width * WIDTH,
+      y: (event.clientY - rect.top) / rect.height * HEIGHT
+    };
+  };
+  const follow = (event) => {
+    const s = sim.current;
+    const point = localPoint(event);
+    const now = event.timeStamp;
+    if (s.lastT && now > s.lastT) {
+      const vx = (point.x - s.lastPx) / (now - s.lastT) * 1e3;
+      s.pvx = s.pvx * 0.6 + clamp(vx, -900, 900) * 0.4;
+    }
+    s.lastPx = point.x;
+    s.lastT = now;
+    s.px = clamp(point.x, LEFT, RIGHT);
+    s.py = clamp(point.y, FULL_Y, EMPTY_Y);
+    const raw = clamp((EMPTY_Y - point.y) / (EMPTY_Y - FULL_Y), 0, 1);
+    s.target = raw;
+    const { min: lo, max: hi } = latest.current;
+    commit(lo + raw * (hi - lo));
+    wake();
+  };
+  const handlePointerDown = (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) {
+      return;
+    }
+    const s = sim.current;
+    if (s.held) {
+      return;
+    }
+    event.preventDefault();
+    event.currentTarget.parentElement?.focus({
+      preventScroll: true
+    });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    s.held = true;
+    s.pointerId = event.pointerId;
+    s.lastT = 0;
+    s.pvx = 0;
+    setDragging(true);
+    follow(event);
+  };
+  const handlePointerMove = (event) => {
+    const s = sim.current;
+    if (s.held && s.pointerId === event.pointerId) {
+      follow(event);
+    }
+  };
+  const handlePointerUp = (event) => {
+    const s = sim.current;
+    if (!s.held || s.pointerId !== event.pointerId) {
+      return;
+    }
+    s.held = false;
+    setDragging(false);
+    const { value: v, min: lo, max: hi } = latest.current;
+    s.target = hi - lo > 0 ? (v - lo) / (hi - lo) : 0;
+    wake();
+  };
+  const handleKeyDown = (event) => {
+    const { min: lo, max: hi, step: inc } = latest.current;
+    const big = Math.max(inc, (hi - lo) / 10);
+    const moves = {
+      ArrowUp: value + inc,
+      ArrowRight: value + inc,
+      ArrowDown: value - inc,
+      ArrowLeft: value - inc,
+      PageUp: value + big,
+      PageDown: value - big,
+      Home: lo,
+      End: hi
+    };
+    const next = Object.hasOwn(moves, event.key) ? moves[event.key] : null;
+    if (next === null) {
+      return;
+    }
+    event.preventDefault();
+    commit(next);
+    const s = sim.current;
+    if (!s.reduceMotion) {
+      s.speeds[Math.floor(COLUMNS / 2)] += next > value ? -90 : 90;
+      wake();
+    }
+  };
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const initialSurface = surfacePath(initialY, FLAT);
+  const initialBody = bodyPath(initialY, FLAT);
+  const initialLip = lipPath(initialY, FLAT);
+  return /* @__PURE__ */ jsxs(
+    "div",
+    {
+      "aria-labelledby": labelId,
+      "aria-orientation": "vertical",
+      "aria-valuemax": max,
+      "aria-valuemin": min,
+      "aria-valuenow": value,
+      "aria-valuetext": `${formatValue(value)} ${unit}`.trim(),
+      role: "slider",
+      tabIndex: 0,
+      ...props,
+      className: cn(
+        "relative select-none overflow-hidden rounded-3xl border border-zinc-200 bg-white text-zinc-900 outline-none focus-visible:outline-2 focus-visible:outline-zinc-400 focus-visible:outline-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100",
+        className
+      ),
+      onKeyDown: handleKeyDown,
+      style: { width: WIDTH, height: HEIGHT, ...style },
+      children: [
+        /* @__PURE__ */ jsxs("div", { className: "pointer-events-none absolute inset-x-0 top-0 p-6", children: [
+          /* @__PURE__ */ jsx("p", { className: "text-sm text-zinc-500", id: labelId, children: label }),
+          /* @__PURE__ */ jsxs("p", { className: "mt-0.5 font-medium text-2xl tabular-nums tracking-tight", children: [
+            formatValue(value),
+            /* @__PURE__ */ jsx("span", { className: "ml-1 text-base text-zinc-500 dark:text-zinc-400", children: unit })
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxs(
+          "svg",
+          {
+            "aria-hidden": "true",
+            className: cn(
+              "absolute inset-0 touch-none",
+              dragging ? "cursor-grabbing" : "cursor-grab"
+            ),
+            height: HEIGHT,
+            onLostPointerCapture: handlePointerUp,
+            onPointerCancel: handlePointerUp,
+            onPointerDown: handlePointerDown,
+            onPointerMove: handlePointerMove,
+            onPointerUp: handlePointerUp,
+            ref: svgRef,
+            viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
+            width: WIDTH,
+            children: [
+              /* @__PURE__ */ jsx("defs", { children: /* @__PURE__ */ jsx("clipPath", { id: `${labelId}-glass`, children: /* @__PURE__ */ jsx(
+                "path",
+                {
+                  d: `M${LEFT} ${RIM_Y} L${RIGHT} ${RIM_Y} L${RIGHT} ${FLOOR_Y} A${RADIUS} ${RY} 0 0 1 ${LEFT} ${FLOOR_Y} Z`
+                }
+              ) }) }),
+              /* @__PURE__ */ jsx(
+                "path",
+                {
+                  className: "fill-zinc-50 dark:fill-zinc-900/60",
+                  d: `M${LEFT} ${RIM_Y} A${RADIUS} ${RY} 0 0 1 ${RIGHT} ${RIM_Y} L${RIGHT} ${FLOOR_Y} A${RADIUS} ${RY} 0 0 1 ${LEFT} ${FLOOR_Y} Z`
+                }
+              ),
+              /* @__PURE__ */ jsx(
+                "path",
+                {
+                  className: "fill-none stroke-zinc-200 dark:stroke-zinc-800",
+                  d: `M${LEFT} ${FLOOR_Y} A${RADIUS} ${RY} 0 0 1 ${RIGHT} ${FLOOR_Y}`,
+                  strokeWidth: 1
+                }
+              ),
+              /* @__PURE__ */ jsxs("g", { clipPath: `url(#${labelId}-glass)`, children: [
+                /* @__PURE__ */ jsx("path", { className: "fill-sky-500", d: initialBody, ref: bodyRef }),
+                Array.from({ length: MAX_BUBBLES }, (_, i) => /* @__PURE__ */ jsx(
+                  "circle",
+                  {
+                    className: "fill-white/25 stroke-white/70",
+                    cx: CX,
+                    cy: FLOOR_Y,
+                    r: 1,
+                    ref: (el) => {
+                      bubblesRef.current[i] = el;
+                    },
+                    strokeWidth: 0.75,
+                    style: { opacity: 0 }
+                  },
+                  i
+                )),
+                /* @__PURE__ */ jsx(
+                  "path",
+                  {
+                    className: "fill-sky-300 dark:fill-sky-400",
+                    d: initialSurface,
+                    ref: surfaceRef
+                  }
+                ),
+                /* @__PURE__ */ jsx(
+                  "path",
+                  {
+                    className: "fill-none stroke-white/60",
+                    d: initialLip,
+                    ref: lipRef,
+                    strokeLinecap: "round",
+                    strokeWidth: 1
+                  }
+                )
+              ] }),
+              ticks.map((t) => {
+                const y = Math.round(levelToY(t) + RY * 0.55);
+                const tickValue = min + t * (max - min);
+                return /* @__PURE__ */ jsxs("g", { children: [
+                  /* @__PURE__ */ jsx(
+                    "line",
+                    {
+                      className: "stroke-zinc-900/25 dark:stroke-white/30",
+                      strokeWidth: 1,
+                      x1: RIGHT - 14,
+                      x2: RIGHT - 4,
+                      y1: y,
+                      y2: y
+                    }
+                  ),
+                  /* @__PURE__ */ jsx(
+                    "text",
+                    {
+                      className: "fill-zinc-400 text-[10px] tabular-nums dark:fill-zinc-500",
+                      dominantBaseline: "middle",
+                      x: RIGHT + 8,
+                      y,
+                      children: formatValue(tickValue)
+                    }
+                  )
+                ] }, t);
+              }),
+              /* @__PURE__ */ jsx(
+                "ellipse",
+                {
+                  className: "fill-none stroke-zinc-300 dark:stroke-zinc-700",
+                  cx: CX,
+                  cy: RIM_Y,
+                  rx: RADIUS,
+                  ry: RY,
+                  strokeWidth: 1.5
+                }
+              ),
+              /* @__PURE__ */ jsx(
+                "path",
+                {
+                  className: "fill-none stroke-zinc-300 dark:stroke-zinc-700",
+                  d: `M${LEFT} ${RIM_Y} L${LEFT} ${FLOOR_Y} A${RADIUS} ${RY} 0 0 0 ${RIGHT} ${FLOOR_Y} L${RIGHT} ${RIM_Y}`,
+                  strokeWidth: 1.5
+                }
+              ),
+              /* @__PURE__ */ jsx(
+                "line",
+                {
+                  className: "stroke-white/50 dark:stroke-white/10",
+                  strokeLinecap: "round",
+                  strokeWidth: 3,
+                  x1: LEFT + 9,
+                  x2: LEFT + 9,
+                  y1: RIM_Y + 22,
+                  y2: FLOOR_Y - 14
+                }
+              )
+            ]
+          }
+        )
+      ]
+    }
+  );
+}
+
+// motif-mount.jsx
+import * as React from "react";
+import { createRoot } from "react-dom/client";
+var samples = JSON.parse('{"children":"Liquid Slider"}', (key, value) => value && value.$ === "noop" ? () => {
+} : value);
+var post = (message) => {
+  try {
+    parent.postMessage(message, "*");
+  } catch {
+  }
+};
+var isComponent = (v) => typeof v === "function" || v && typeof v === "object" && "$$typeof" in v;
+var picked = isComponent(LiquidSlider) ? LiquidSlider : isComponent(void 0) ? void 0 : Object.entries(liquid_slider_exports).find(([k, v]) => /^[A-Z]/.test(k) && isComponent(v))?.[1];
+var Boundary = class extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null, bare: Object.keys(samples).length === 0 };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error) {
+    if (!this.state.bare) this.setState({ error: null, bare: true });
+    else post({ type: "motif:error", message: String(error && error.message || error) });
+  }
+  render() {
+    const { error, bare } = this.state;
+    if (error) return bare ? React.createElement("pre", { className: "motif-error" }, String(error.message || error)) : null;
+    return React.createElement(picked, bare ? null : samples);
+  }
+};
+var container = document.getElementById("root");
+var root = null;
+function mount() {
+  if (root) root.unmount();
+  root = createRoot(container);
+  if (!picked) {
+    post({ type: "motif:error", message: "The file exports no React component." });
+    container.textContent = "The file exports no React component.";
+    return;
+  }
+  root.render(React.createElement(Boundary));
+}
+addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type === "motif:theme") document.documentElement.classList.toggle("dark", data.theme === "dark");
+  if (data.type === "motif:replay") mount();
+});
+mount();
+post({ type: "motif:ready" });
+</script>
+</body>
+</html>

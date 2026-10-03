@@ -1,0 +1,64 @@
+import MotifKit
+import SwiftUI
+
+/// The menu bar. Shortcuts match the Raycast extension where both have the action.
+struct MotifCommands: Commands {
+    let model: AppModel
+    @AppStorage(SettingsKey.tileWidth) private var tileWidth = 250.0
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Add Library…") { model.isAddingLibrary = true }.keyboardShortcut("n").disabled(model.phase != .ready)
+            Button("Update Libraries") { Task { await model.updateLibraries(model.libraries) } }
+                .disabled(model.job != nil || model.libraries.isEmpty)
+        }
+        CommandGroup(before: .textEditing) {
+            Button("Search Components") {
+                model.path = []
+                if model.place == .shortlists { model.place = .all }
+                model.isSearching = true
+            }
+            .keyboardShortcut("f")
+            .disabled(model.phase != .ready)
+        }
+        SidebarCommands()
+        InspectorCommands()
+        CommandGroup(before: .sidebar) {
+            Button("Larger Previews") { resize(1.25) }.keyboardShortcut("+")
+            Button("Smaller Previews") { resize(0.8) }.keyboardShortcut("-")
+            Divider()
+        }
+        CommandMenu("Component") {
+            let component = model.current
+            Group {
+                Button("Copy Source") { if let component { Task { await model.copySource(of: component) } } }
+                    .keyboardShortcut("c", modifiers: [.command, .shift])
+                Button("Copy Prompt for Agent") { if let component { model.copyPrompt(for: component) } }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                Divider()
+                Button(component.map(model.isFavourite) == true ? "Remove from Favourites" : "Add to Favourites") {
+                    if let component { Task { await model.toggleFavourite(component) } }
+                }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                Button("Open Source on the Web") {
+                    if let url = component?.upstreamUrl.flatMap(URL.init) { NSWorkspace.shared.open(url) }
+                }
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .disabled(component?.upstreamUrl == nil)
+            }
+            .disabled(component == nil)
+            Divider()
+            Button(model.showsCode ? "Show Preview" : "Show Code") { model.showsCode.toggle() }
+                .keyboardShortcut("e").disabled(!isComponentOpen)
+            Button("Next Component") { model.step(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(!isComponentOpen)
+            Button("Previous Component") { model.step(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(!isComponentOpen)
+            Button("Back") { model.path.removeLast() }.keyboardShortcut("[").disabled(model.path.isEmpty)
+        }
+    }
+
+    private var isComponentOpen: Bool { if case .component = model.path.last { true } else { false } }
+
+    private func resize(_ factor: Double) {
+        tileWidth = min(max(tileWidth * factor, TileWidth.range.lowerBound), TileWidth.range.upperBound)
+    }
+}
