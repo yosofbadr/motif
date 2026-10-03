@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "motif": {
+        "type": "local",
+        "command": ["motif", "mcp"]
+      }
+    }
+  }
+}

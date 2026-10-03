@@ -1,0 +1,13 @@
+{
+  "name": "motif",
+  "version": "0.1.0",
+  "description": "Search a local index of UI components, look at them, check that they fit your project and reuse them. Needs the motif command on your PATH.",
+  "author": { "name": "Yosof Badr" },
+  "homepage": "https://github.com/yosofbadr/motif",
+  "repository": "https://github.com/yosofbadr/motif",
+  "license": "MIT",
+  "keywords": ["ui", "components", "shadcn", "animation", "mcp"],
+  "mcpServers": {
+    "motif": { "command": "motif", "args": ["mcp"] }
+  }
+}

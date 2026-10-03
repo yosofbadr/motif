@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Motif gallery</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg hidden>
+    <symbol id="icon-sidebar" viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2.25"/><path d="M6 3v10"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.5 3.5"/></symbol>
+    <symbol id="icon-back" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></symbol>
+    <symbol id="icon-previous" viewBox="0 0 16 16"><path d="m3 10 5-5 5 5"/></symbol>
+    <symbol id="icon-next" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></symbol>
+    <symbol id="icon-all" viewBox="0 0 16 16"><path d="M2.75 2.75h4v4h-4zM9.25 2.75h4v4h-4zM2.75 9.25h4v4h-4zM9.25 9.25h4v4h-4z"/></symbol>
+    <symbol id="icon-shortlists" viewBox="0 0 16 16"><rect x="1.75" y="3.75" width="5.5" height="8.5" rx="1.25"/><rect x="8.75" y="3.75" width="5.5" height="8.5" rx="1.25"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 16 16"><path d="m3 8.5 3.25 3.25L13 5"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
+    <symbol id="icon-star" viewBox="0 0 16 16"><path d="m8 1.9 1.85 3.86 4.25.56-3.12 2.93.79 4.2L8 11.4l-3.77 2.05.79-4.2L1.9 6.32l4.25-.56z"/></symbol>
+  </svg>
+
+  <!-- A plain column on wide windows. On narrow ones the browser opens and dismisses it as a popover. -->
+  <aside id="sidebar" class="sidebar" popover aria-label="Libraries and categories">
+    <h1>Motif</h1>
+    <nav id="nav"></nav>
+    <footer>
+      <button id="add-button" class="nav-row change" type="button"><svg class="icon"><use href="#icon-plus"/></svg>Add library</button>
+      <p id="job" class="busy change" role="status" hidden></p>
+      <p id="read-only">Read-only. To make changes, open this page with "motif gallery".</p>
+    </footer>
+  </aside>
+
+  <main>
+    <header class="toolbar">
+      <button class="button icon-button sidebar-button" type="button" popovertarget="sidebar" aria-label="Libraries and categories"><svg class="icon"><use href="#icon-sidebar"/></svg></button>
+      <a id="up" class="button icon-button" href="#/shortlists" aria-label="All shortlists" title="All shortlists" hidden><svg class="icon"><use href="#icon-back"/></svg></a>
+      <div class="titles">
+        <h2 id="title">All components</h2>
+        <p id="count" role="status">&nbsp;</p>
+      </div>
+      <div id="place-actions" class="place-actions"></div>
+      <label class="search">
+        <svg class="icon"><use href="#icon-search"/></svg>
+        <input id="search" type="search" placeholder="Search" aria-label="Search components" aria-keyshortcuts="/" autocomplete="off" spellcheck="false">
+      </label>
+    </header>
+    <div id="grid" class="grid"></div>
+    <p id="message" class="message" hidden></p>
+    <div id="sentinel"></div>
+    <section id="shortlists" class="shortlists" aria-labelledby="title" hidden></section>
+    <form id="draft" class="bar change" aria-label="New shortlist" hidden>
+      <ul id="draft-items"></ul>
+      <input id="draft-task" type="text" required maxlength="300" autocomplete="off" aria-label="What the shortlist is for" placeholder="What is it for? Such as &quot;checkout button&quot;">
+      <button id="draft-clear" class="button" type="button">Clear</button>
+      <button class="button primary">Create shortlist</button>
+    </form>
+  </main>
+
+  <dialog id="preview" class="preview" aria-labelledby="preview-name">
+    <header class="toolbar">
+      <button id="back" class="button icon-button" type="button" aria-label="Back to the grid" title="Back (Esc)"><svg class="icon"><use href="#icon-back"/></svg></button>
+      <div class="segmented" role="group" aria-label="Results">
+        <button id="previous" type="button" aria-label="Previous component" title="Previous (left arrow)"><svg class="icon"><use href="#icon-previous"/></svg></button>
+        <button id="next" type="button" aria-label="Next component" title="Next (right arrow)"><svg class="icon"><use href="#icon-next"/></svg></button>
+      </div>
+      <div class="titles">
+        <h2 id="preview-name"></h2>
+        <p id="preview-library"></p>
+      </div>
+      <div class="controls">
+        <select id="entry" class="button" aria-label="Example"></select>
+        <div id="widths" class="segmented widths" role="group" aria-label="Preview width">
+          <button type="button" value="" aria-pressed="true">Fit</button>
+          <button type="button" value="1280" aria-pressed="false">1280</button>
+          <button type="button" value="768" aria-pressed="false">768</button>
+          <button type="button" value="390" aria-pressed="false">390</button>
+        </div>
+        <div id="themes" class="segmented" role="group" aria-label="Preview theme">
+          <button type="button" value="light">Light</button>
+          <button type="button" value="dark">Dark</button>
+        </div>
+        <button id="replay" class="button" type="button">Replay</button>
+      </div>
+    </header>
+    <div class="preview-body">
+      <div id="stage" class="stage"></div>
+      <section class="inspector" aria-label="Details">
+        <p id="render-error" class="error" role="alert"></p>
+        <div id="facts"></div>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="add-library" class="sheet" aria-labelledby="add-title">
+    <form id="add-form">
+      <h2 id="add-title">Add a library</h2>
+      <input id="add-source" type="text" autocomplete="off" spellcheck="false" aria-label="Library" placeholder="Search, or paste a GitHub or registry.json link">
+    </form>
+    <div id="add-results" class="results"></div>
+    <footer>
+      <p id="add-status" role="status"></p>
+      <button id="add-done" class="button" type="button">Done</button>
+    </footer>
+  </dialog>
+
+  <dialog id="confirm" class="alert" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <footer>
+      <button id="confirm-cancel" class="button" type="button">Cancel</button>
+      <button id="confirm-action" class="button danger" type="button"></button>
+    </footer>
+  </dialog>
+
+  <p id="notice" class="notice" role="alert" popover="manual"></p>
+</body>
+</html>

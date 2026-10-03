@@ -1,0 +1,13 @@
+{
+  "name": "motif",
+  "description": "The Motif plugin for Claude Code.",
+  "owner": { "name": "Yosof Badr" },
+  "plugins": [
+    {
+      "name": "motif",
+      "source": "./",
+      "description": "Search a local index of UI components, look at them, check that they fit your project and reuse them.",
+      "category": "design"
+    }
+  ]
+}
