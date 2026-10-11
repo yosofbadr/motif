@@ -139,6 +139,13 @@ const VOCABULARY: Record<string, string[]> = {
   reduced: ['respects reduced motion', 'prefers reduced motion'],
 };
 
+/** Words that name the framework the user works in. Left out: words with another meaning in a UI, such as "solid" and "angular". */
+const FRAMEWORK_WORDS: Record<string, string> = {
+  react: 'react', reactjs: 'react', nextjs: 'react',
+  vue: 'vue', vuejs: 'vue', nuxt: 'vue',
+  svelte: 'svelte', sveltekit: 'svelte',
+};
+
 /** Multi-word phrases recognised as one concept before splitting. */
 const PHRASES: Record<string, string[]> = {
   'command palette': ['cmdk', 'command menu', 'kbar', 'command'],
@@ -175,6 +182,8 @@ export interface ParsedQuery {
   match: string | null;
   wantsIcons: boolean;
   wantsSounds: boolean;
+  /** Frameworks the query names, as in "vue tilt card". */
+  frameworks: string[];
 }
 
 export function stem(word: string): string {
@@ -216,13 +225,15 @@ export function parseQuery(raw: string): ParsedQuery {
     for (const related of concept.related) terms.add(related);
   }
   const match = terms.size > 0 ? [...terms].map(ftsQuote).join(' OR ') : null;
-  const words = new Set(tokenize(raw).map(stem));
+  const tokens = tokenize(raw);
+  const words = new Set(tokens.map(stem));
   return {
     raw,
     concepts,
     match,
     wantsIcons: words.has('icon'),
     wantsSounds: words.has('sound') || words.has('audio') || words.has('sfx'),
+    frameworks: tokens.flatMap((word) => (Object.hasOwn(FRAMEWORK_WORDS, word) ? [FRAMEWORK_WORDS[word]!] : [])),
   };
 }
 
@@ -242,6 +253,7 @@ export function queryFromTerms(terms: string[]): ParsedQuery {
     match: concepts.length > 0 ? concepts.map((c) => ftsQuote(c.term)).join(' OR ') : null,
     wantsIcons: false,
     wantsSounds: false,
+    frameworks: [],
   };
 }
 

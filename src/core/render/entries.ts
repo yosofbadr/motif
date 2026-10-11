@@ -26,20 +26,23 @@ function exportsComponent(text: string): boolean {
 }
 
 /**
- * How likely an example is to be a self-contained demo. Docs wrappers that
- * pull in many local modules (tabs, prop tables, playgrounds) and preset
- * files with no component lose to the component itself.
+ * Whether an example can run without its library's website. A preset or a test
+ * exports no component. A docs page takes its tabs, prop tables and controls
+ * from folders above it, and those need the site around them.
  */
-function score(file: ComponentFile, slug: string, text: string): number {
+function runsAlone(text: string): boolean {
+  const fromAbove = text.match(/from\s+["']\.\.\//g)?.length ?? 0;
+  return fromAbove <= 5 && (exportsComponent(text) || /\b(?:module\.exports|exports\.\w)/.test(text));
+}
+
+/** How likely an example is to show the component well. The component's own file scores 0.5. */
+function score(file: ComponentFile, slug: string): number {
   const name = baseName(file.path).toLowerCase();
   const flat = slug.toLowerCase().replace(/[^a-z0-9]/g, '');
   let value = 0;
   if (name.replace(/[^a-z0-9]/g, '').includes(flat)) value += 2;
   if (/demo|example|preview/i.test(file.path)) value += 1;
   if (/preset|config|constant|code\b/i.test(file.path)) value -= 3;
-  const localImports = text.match(/from\s+["']\.{1,2}\//g)?.length ?? 0;
-  if (localImports > 5) value -= 4;
-  if (!exportsComponent(text)) value -= 6;
   return value;
 }
 
@@ -50,7 +53,7 @@ export function hasRenderableFile(component: StoredComponent): boolean {
 }
 
 /**
- * Renderable entries, best first. React only: other frameworks need their
+ * Files that can run, best first. React only: other frameworks need their
  * own compilers. Unpack a registry's files first; embedded ones are skipped.
  */
 export function renderEntries(component: StoredComponent, root: string, maxBytes: number): RenderEntry[] {
@@ -60,8 +63,8 @@ export function renderEntries(component: StoredComponent, root: string, maxBytes
     if (file.embedded || !SCRIPT.test(file.path)) continue;
     const abs = tryResolveInside(root, file.path);
     const text = abs ? readTextFile(abs, maxBytes) : null;
-    if (text === null) continue;
-    scored.push({ file, value: score(file, component.slug, text), kind: 'example' });
+    if (text === null || !runsAlone(text)) continue;
+    scored.push({ file, value: score(file, component.slug), kind: 'example' });
   }
   const sources = component.files.filter((f) => !f.embedded && f.role === 'source' && SCRIPT.test(f.path));
   // The first file can be a helper. JavaScript that assigns its exports has no `export` to find, so the first file stays the fallback.

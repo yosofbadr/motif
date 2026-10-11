@@ -11,7 +11,7 @@ export function colors(enabled: boolean): Colors {
   return pc.createColors(enabled);
 }
 
-function plural(n: number, word: string): string {
+export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
@@ -50,7 +50,7 @@ export function formatUpdateResults(results: UpdateResult[], c: Colors): string 
   return results
     .map((r) => {
       if (!r.ok) return `${c.bold(r.sourceId)}: ${c.red('failed')} ${r.error?.message ?? ''}${r.error?.hint ? `\n  ${c.dim(r.error.hint)}` : ''}`;
-      const head = r.revision !== undefined ? `${c.dim(r.changed ? 'new revision' : 'no new revision')} ${r.revision?.slice(0, 12) ?? ''}\n` : '';
+      const head = r.revision ? `${c.dim(r.changed ? 'new revision' : 'no new revision')} ${r.revision.slice(0, 12)}\n` : '';
       return `${head}${r.index ? formatIndexStats(r.index, c) : r.sourceId}${r.clips ? `\n${formatClipSummary(r.clips, c)}` : ''}`;
     })
     .join('\n');
@@ -60,10 +60,13 @@ export function formatSearch(response: SearchResponse, c: Colors): string {
   const lines: string[] = [];
   for (const note of response.notes) lines.push(c.yellow(note));
   if (response.results.length === 0) {
-    lines.push('No matching components.');
+    if (response.total > 0) return [...lines, `No more results: there are ${response.total}. Use a smaller --offset.`].join('\n');
+    lines.push(`No matching components.${response.notes.length ? '' : ' Try other words or fewer filters, or see what is indexed with `motif categories`.'}`);
     return lines.join('\n');
   }
-  lines.push(c.dim(`${response.total}${response.totalIsLowerBound ? '+' : ''} matches${response.terms.length ? ` · searched: ${truncate(response.terms.join(', '), 120)}` : ''}`));
+  lines.push(c.dim(`${response.total}${response.totalIsLowerBound ? '+' : ''} ${response.total === 1 ? 'match' : 'matches'}${response.terms.length ? ` · searched: ${truncate(response.terms.join(', '), 120)}` : ''}`));
+  const frameworks = [...new Set(response.results.map((r) => r.framework))].filter((f) => f !== 'html' && f !== 'unknown');
+  if (frameworks.length > 1) lines.push(c.dim(`These are for ${frameworks.join(' and ')}. Use --framework to see one.`));
   response.results.forEach((r, i) => {
     const license = r.license ? (r.licenseRestricted ? c.yellow(r.license) : r.license) : c.red('licence unknown');
     const meta = [r.category, r.framework, r.engines.join('+') || null, license].filter(Boolean).join(' · ');
@@ -174,7 +177,7 @@ export function formatFavourites(favourites: Favourite[], c: Colors): string {
   return favourites
     .map((f) => {
       const license = f.license ? (f.licenseRestricted ? c.yellow(f.license) : f.license) : c.dim('licence unknown');
-      const lines = [`${c.yellow('★')} ${c.bold(f.name)}  ${c.cyan(f.componentId)}  ${license}`];
+      const lines = [`${c.yellow('★')} ${c.bold(f.name)}  ${c.cyan(f.componentId)}${f.available ? `  ${license}` : ''}`];
       if (!f.available) lines.push(c.red('  no longer in the index'));
       if (f.note) lines.push(`  ${f.note}`);
       return lines.join('\n');
@@ -202,7 +205,7 @@ export function formatShortlist(s: Shortlist, c: Colors): string {
   for (const item of s.items) {
     const mark = item.componentId === s.pickedComponentId ? c.green('✓') : ' ';
     const license = item.license ? (item.licenseRestricted ? c.yellow(item.license) : item.license) : c.dim('licence unknown');
-    lines.push(`${mark}${String(item.position).padStart(2)}. ${c.bold(item.name)}  ${c.cyan(item.componentId)}  ${license}`);
+    lines.push(`${mark}${String(item.position).padStart(2)}. ${c.bold(item.name)}  ${c.cyan(item.componentId)}${item.available ? `  ${license}` : ''}`);
     if (!item.available) lines.push(c.red('     no longer in the index'));
     if (item.description) lines.push(`     ${truncate(item.description, 150)}`);
     const meta = [item.framework, item.engines.join('+')].filter(Boolean).join(' · ');
@@ -233,12 +236,11 @@ export function formatDemoRules(data: { sourceId: string; rules: StoredDemoRule[
 
 export function formatCategories(counts: CategoryCounts, c: Colors): string {
   if (counts.sources.length === 0) return c.dim('No sources yet. Add one with `motif add <repo-url|path>`.');
-  return counts.sources
-    .map((source) => {
-      const list = counts.categories.filter((r) => r.sourceId === source.id).map((r) => `${r.category} ${r.count}`);
-      return `${c.bold(source.id)} ${c.dim(`${source.count} components`)}\n  ${list.length ? list.join(', ') : c.dim('no categories')}`;
-    })
-    .join('\n');
+  const sources = counts.sources.map((source) => {
+    const list = counts.categories.filter((r) => r.sourceId === source.id).map((r) => `${r.category} ${r.count}`);
+    return `${c.bold(source.id)} ${c.dim(plural(source.count, 'component'))}\n  ${list.length ? list.join(', ') : c.dim('no categories')}`;
+  });
+  return [...sources, `${c.dim('frameworks in the index:')} ${counts.frameworks.map((f) => `${f.framework} ${f.count}`).join(', ')}`].join('\n');
 }
 
 export function formatCatalog(entries: CatalogListing[], c: Colors): string {

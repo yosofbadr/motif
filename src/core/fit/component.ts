@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Source, StoredComponent } from '../../shared/types.js';
 import { analyzeCode, isRelativeImport, packageNameOf } from '../analysis/code.js';
 import { isWithin, readTextFile, tryResolveInside } from '../analysis/fs-safe.js';
+import { readPnpmCatalog, resolveRange } from '../analysis/pnpm-catalog.js';
 import { parseRegistryItem } from '../analysis/registry.js';
 import type { Motif } from '../motif.js';
 
@@ -58,13 +59,17 @@ function libraryVersions(component: StoredComponent, source: Source, root: strin
   const versions = new Map<string, string>();
   const file = component.files[0] && tryResolveInside(root, component.files[0].path);
   if (!file || source.type === 'registry') return versions;
+  const catalog = readPnpmCatalog(source.location, maxBytes);
   for (let dir = path.dirname(file); isWithin(source.location, dir); dir = path.dirname(dir)) {
     const manifest = readJson(path.join(dir, 'package.json'), maxBytes);
     // The nearest manifest wins, and what a package asks of its host beats what it develops with.
     for (const field of ['dependencies', 'peerDependencies', 'devDependencies']) {
       const block = manifest?.[field];
       if (!block || typeof block !== 'object') continue;
-      for (const [name, range] of Object.entries(block)) if (typeof range === 'string' && !versions.has(name) && !/^(?:catalog|workspace):/.test(range)) versions.set(name, range);
+      for (const [name, declared] of Object.entries(block)) {
+        const range = typeof declared === 'string' ? resolveRange(name, declared, catalog) : undefined;
+        if (range && !versions.has(name) && !range.startsWith('workspace:')) versions.set(name, range);
+      }
     }
   }
   return versions;

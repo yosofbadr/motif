@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { isWithin, readTextFile } from '../analysis/fs-safe.js';
+import { readPnpmCatalog, resolveRange } from '../analysis/pnpm-catalog.js';
 
 /**
  * npm packages a rendered component imports. They are never installed: the
@@ -38,18 +39,7 @@ export function isBareSpecifier(spec: string): boolean {
  */
 export function packageVersions(root: string, fromDir: string, maxBytes: number): Map<string, string> {
   const versions = new Map<string, string>();
-  let catalog: Record<string, string> = {};
-  const workspace = readTextFile(path.join(root, 'pnpm-workspace.yaml'), maxBytes);
-  if (workspace) {
-    try {
-      const doc = YAML.parse(workspace) as { catalog?: Record<string, unknown> } | null;
-      if (doc?.catalog && typeof doc.catalog === 'object') {
-        catalog = Object.fromEntries(Object.entries(doc.catalog).filter((e): e is [string, string] => typeof e[1] === 'string'));
-      }
-    } catch {
-      // A broken workspace file only costs versions.
-    }
-  }
+  const catalog = readPnpmCatalog(root, maxBytes);
   let dir = fromDir;
   for (let depth = 0; depth < 16 && isWithin(root, dir); depth++) {
     const text = readTextFile(path.join(dir, 'package.json'), maxBytes);
@@ -61,7 +51,7 @@ export function packageVersions(root: string, fromDir: string, maxBytes: number)
           if (!deps || typeof deps !== 'object') continue;
           for (const [name, raw] of Object.entries(deps as Record<string, unknown>)) {
             if (versions.has(name) || typeof raw !== 'string') continue;
-            const version = raw.startsWith('catalog:') ? catalog[name] : raw;
+            const version = resolveRange(name, raw, catalog);
             if (version && VERSION.test(version) && !/^(workspace|file|link|git|http)/.test(version)) versions.set(name, version.trim());
           }
         }

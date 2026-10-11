@@ -43,7 +43,7 @@ For another data directory, put `"--home", "/path"` before `"mcp"` in the argume
 
 | Tool | Purpose |
 | --- | --- |
-| `search_components` | Ranked search, with most of the CLI's filters. |
+| `search_components` | Ranked search, with most of the CLI's filters. Agents are told to pass the project's framework every time, because some libraries ship React and Vue versions of one component. |
 | `look_at_components` | Pictures of up to 6 components, so the agent can compare them. `frames` shows one component's clip as 9 frames in one picture. |
 | `check_project_fit` | What a component [needs in the project](cli.md#project-fit), read-only. |
 | `inspect_component` | Metadata, dependencies, API, licence and what the licence allows. |
@@ -53,6 +53,8 @@ For another data directory, put `"--home", "/path"` before `"mcp"` in the argume
 | `propose_options` | Put candidates on a shortlist for the user. |
 | `get_shortlist` | Read a shortlist and the user's decision. |
 | `list_shortlists` | Recent shortlists. |
+
+Results leave out empty fields and local file paths, to save the agent's context. A misspelled argument is an error, so a filter never goes missing unnoticed.
 
 Shortlists are the only thing these tools write. Sources and favourites change through the CLI, so an agent cannot download code through MCP.
 

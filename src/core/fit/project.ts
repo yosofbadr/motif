@@ -151,7 +151,7 @@ export function readProject(start: string): Project {
   try {
     from = fs.realpathSync(start);
   } catch {
-    throw new MotifError('NOT_FOUND', `Project folder not found: ${start}`);
+    throw new MotifError('NOT_FOUND', `Project folder not found: ${start}`, { hint: 'Pass the folder of the app that will use the component.' });
   }
   const dir = ancestors(from).find((d) => fs.existsSync(path.join(d, 'package.json')));
   if (!dir) throw new MotifError('NOT_FOUND', `No package.json in ${from} or above it.`, { hint: 'Pass the folder of the app that will use the component.' });
@@ -200,6 +200,15 @@ export function versionIn(project: Project, name: string): { version: string; in
   }
   const range = project.declared.get(name);
   return range === undefined ? null : { version: range, installed: false };
+}
+
+/** The installed version of a framework the project does not declare itself, as when React comes with another package. */
+export function undeclaredFramework(project: Project, framework: string): string | null {
+  for (const [name, of] of FRAMEWORKS) {
+    const found = of === framework ? versionIn(project, name) : null;
+    if (found) return `${name} ${found.version}`;
+  }
+  return null;
 }
 
 /** Where an aliased import points in this project. `known` is false when no alias covers it. */

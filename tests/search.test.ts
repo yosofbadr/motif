@@ -82,7 +82,32 @@ describe('filters', () => {
   test('an unknown library gives a note and no results', () => {
     const r = motif.search('accordion', { library: ['nope'] });
     expect(r.results).toEqual([]);
-    expect(r.notes.join(' ')).toMatch(/No source matches library "nope"/);
+    expect(r.notes.join(' ')).toMatch(/No source matches library "nope"\. The index has: app, meta, reg\./);
+  });
+
+  test('a value no component has gives a note with the values that exist', () => {
+    const notes = (filters: Parameters<Motif['search']>[1]) => motif.search('accordion', filters).notes.join(' ');
+    expect(notes({ category: ['Accordion'] })).toMatch(/No component has the category "Accordion"\. The index has: .*disclosure/);
+    expect(notes({ framework: ['Vue'] })).toContain('No component has the framework "Vue". The index has: react.');
+    expect(notes({ license: ['MITT'] })).toMatch(/No component has the licence "MITT"\. The index has: MIT/);
+    expect(notes({ category: ['Disclosure'], framework: ['React'], license: ['mit', 'unknown'], engine: ['motion'] })).toBe('');
+  });
+
+  test('a package name finds the engine it belongs to', () => {
+    const ids = (engine: string) => motif.search('', { engine: [engine] }).results.map((r) => r.id);
+    expect(ids('framer-motion').length).toBeGreaterThan(0);
+    expect(ids('framer-motion')).toEqual(ids('motion'));
+  });
+
+  test('a library name as the query says how to list that library', () => {
+    expect(motif.search('meta').notes.join(' ')).toContain('"meta" is a library');
+    expect(motif.search('meta', { library: ['meta'] }).notes).toEqual([]);
+  });
+
+  test('an empty index says how to fill it', () => {
+    const empty = openMotif();
+    expect(empty.search('accordion', { framework: ['react'] }).notes).toEqual([expect.stringMatching(/The index is empty\. Add a library with `motif add/)]);
+    empty.close();
   });
 });
 

@@ -129,6 +129,16 @@ describe('human output', () => {
   });
 });
 
+describe('next steps', () => {
+  test('no match, a page past the end and a wrong file each say what to do', async () => {
+    expect((await cli(home, ['search', 'xyzzyqq'])).stdout).toContain('see what is indexed with `motif categories`');
+    expect((await cli(home, ['search', 'accordion', '--offset', '50'])).stdout).toMatch(/No more results: there are \d+\. Use a smaller --offset\./);
+    const wrongFile = await cli(home, ['source', 'reg/fancy-accordion', '--file', 'nope.tsx', '--json']);
+    expect(wrongFile).toMatchObject({ code: 3, json: { error: { hint: expect.stringContaining('registry/ui/fancy-accordion.tsx') } } });
+    expect((await cli(home, ['add', './no-such-folder'])).stderr).toContain('owner/repo');
+  });
+});
+
 describe('terminal output', () => {
   test('drops control characters that library text could use to drive the terminal', async () => {
     const root = tempDir('motif-escape-');

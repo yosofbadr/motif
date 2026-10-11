@@ -5,6 +5,7 @@ import type {
   Dependency,
   DocReference,
   ExportedSymbol,
+  Framework,
   LicenseInfo,
 } from '../../shared/types.js';
 import { collapseWhitespace, displayName, slugify, sortedUniq, truncate } from '../../shared/text.js';
@@ -57,6 +58,19 @@ export function isAgentInstructionPath(p: string): boolean {
   return segments.slice(0, -1).some((segment) => AGENT_INSTRUCTION_DIRS.has(segment));
 }
 
+const FRAMEWORK_DIRS = new Set<string>(['react', 'vue', 'svelte', 'solid', 'angular'] satisfies Framework[]);
+const EXTENSION_FRAMEWORKS: Record<string, Framework[]> = { '.vue': ['vue'], '.svelte': ['svelte'], '.tsx': ['react', 'solid'], '.jsx': ['react', 'solid'] };
+
+/** The framework folders above a file, as in `docs/vue/tilt.mdx`. */
+const frameworkDirs = (file: string): string[] => file.split('/').slice(0, -1).filter((dir) => FRAMEWORK_DIRS.has(dir));
+
+/** False when a file's folder or extension belongs to another framework than the component's. */
+function couldShow(file: string, framework: Framework): boolean {
+  if (!FRAMEWORK_DIRS.has(framework)) return true;
+  const dirs = frameworkDirs(file);
+  return (!dirs.length || dirs.includes(framework)) && (EXTENSION_FRAMEWORKS[extOf(file)]?.includes(framework) ?? true);
+}
+
 /** Markdown and MDX files indexed by the component slug they describe. */
 export class DocIndex {
   private readonly bySlug = new Map<string, string[]>();
@@ -94,16 +108,18 @@ export class DocIndex {
     }
   }
 
-  lookup(candidate: Candidate): string[] {
+  lookup(candidate: Candidate, framework: Framework): string[] {
     const docs = new Set([...(this.bySlug.get(candidate.slug) ?? []), ...(this.bySlug.get(slugify(candidate.name)) ?? [])]);
     const result: string[] = [];
     for (const doc of docs) {
       const strong = this.strong.get(doc);
-      if (strong && !strong.has(candidate.key)) continue;
+      if ((strong && !strong.has(candidate.key)) || !couldShow(doc, framework)) continue;
       result.push(doc);
     }
-    // Explicitly linked docs first, then by path.
-    return result
+    // A library with a folder of pages for this framework keeps the others for another one.
+    const own = result.filter((doc) => frameworkDirs(doc).includes(framework));
+    return (own.length ? own : result)
+      // Explicitly linked docs first, then by path.
       .sort((a, b) => Number(this.strong.has(b)) - Number(this.strong.has(a)) || a.localeCompare(b))
       .slice(0, MAX_DOCS);
   }
@@ -134,8 +150,8 @@ export class ExampleIndex {
     }
   }
 
-  lookup(slug: string, exclude: Set<string>): string[] {
-    return [...(this.byKey.get(slug) ?? [])].filter((p) => !exclude.has(p)).sort().slice(0, MAX_EXAMPLES);
+  lookup(slug: string, exclude: Set<string>, framework: Framework): string[] {
+    return [...(this.byKey.get(slug) ?? [])].filter((p) => !exclude.has(p) && couldShow(p, framework)).sort().slice(0, MAX_EXAMPLES);
   }
 }
 
@@ -234,8 +250,16 @@ export function assembleRecord(ws: Workspace, candidate: Candidate, docIndex: Do
     tags.set('animated', { value: 'animated', provenance: 'inferred', basis: `animation engine: ${engineList.join(', ')}` });
   }
 
+  const extensions = sources.map((s) => s.extension);
+  const framework = detectFramework({
+    extensions,
+    packages: [...importedPackages],
+    hasJsx: code.some((c) => c.hasJsx),
+    fromRegistry: candidate.fromRegistry,
+  });
+
   // Docs and examples.
-  const docs: DocReference[] = docIndex.lookup(candidate).map((p) => {
+  const docs: DocReference[] = docIndex.lookup(candidate, framework.value).map((p) => {
     const doc = ws.doc(p);
     return {
       path: p,
@@ -247,7 +271,7 @@ export function assembleRecord(ws: Workspace, candidate: Candidate, docIndex: Do
   });
   const exampleExclude = new Set(candidate.files.map((f) => f.path));
   const examples = [...(candidate.examples ?? [])];
-  for (const p of exampleIndex.lookup(candidate.slug, exampleExclude)) {
+  for (const p of exampleIndex.lookup(candidate.slug, exampleExclude, framework.value)) {
     if (examples.length >= MAX_EXAMPLES) break;
     if (!examples.some((e) => e.path === p)) examples.push({ path: p, role: 'example', size: ws.entry(p)?.size, upstreamUrl: ws.upstreamUrl(p) });
   }
@@ -279,13 +303,6 @@ export function assembleRecord(ws: Workspace, candidate: Candidate, docIndex: Do
     ignore: candidate.libraryWords,
   });
 
-  const extensions = sources.map((s) => s.extension);
-  const framework = detectFramework({
-    extensions,
-    packages: [...importedPackages],
-    hasJsx: code.some((c) => c.hasJsx),
-    fromRegistry: candidate.fromRegistry,
-  });
   const language = code.some((c) => c.language === 'typescript')
     ? 'typescript'
     : extensions.some((e) => ['.ts', '.tsx', '.mts'].includes(e))

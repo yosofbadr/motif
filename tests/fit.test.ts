@@ -119,6 +119,17 @@ describe('checkFit', () => {
     expect(checkFit(motif, 'lib/marquee', project({ dependencies: { vue: '^3' } }))).toMatchObject({ verdict: 'does-not-fit', packages: [], install: null, checks: [{ topic: 'framework', level: 'problem' }] });
   });
 
+  test('a framework that is installed but not declared is a warning, not a refusal', () => {
+    const plugin = project({ dependencies: { '@host/api': '^1' } }, { 'package-lock.json': '{}', 'node_modules/react/package.json': JSON.stringify({ version: '19.1.0' }) });
+    const { verdict, checks } = checkFit(motif, 'lib/marquee', plugin);
+    expect(verdict).toBe('needs-changes');
+    expect(checks.find((c) => c.topic === 'framework')).toEqual({ topic: 'framework', level: 'warn', message: 'It needs react. The project does not declare it, but react 19.1.0 is installed, probably through another package.' });
+  });
+
+  test('a missing project folder says how to name another', () => {
+    expect(() => checkFit(motif, 'lib/marquee', path.join(project({}), 'nope'))).toThrow(expect.objectContaining({ code: 'NOT_FOUND', hint: expect.any(String) }));
+  });
+
   test('a hostile project cannot point outside itself', () => {
     const outside = writeTree(tempDir('fit-outside-'), { 'lib/utils.ts': '', 'tsconfig.json': '{"compilerOptions":{"paths":{"@/*":["./*"]}}}' });
     const dir = project({ dependencies: { react: '^19' } }, { 'package-lock.json': '{}', 'components.json': '{ nope', 'tsconfig.json': JSON.stringify({ extends: `../${path.basename(outside)}/tsconfig.json`, compilerOptions: { paths: { '@/*': [`${outside}/*`, `../${path.basename(outside)}/*`] } } }) });

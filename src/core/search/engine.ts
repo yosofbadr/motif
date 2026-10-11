@@ -1,5 +1,6 @@
 import type { SQLInputValue } from 'node:sqlite';
 import { isPermissive } from '../analysis/license.js';
+import { enginesForPackages } from '../analysis/signals.js';
 import type { SearchFilters, SearchResponse, SearchResult, StoredComponent } from '../../shared/types.js';
 import { IndexCache } from '../storage/index-cache.js';
 import type { Store } from '../storage/store.js';
@@ -101,11 +102,11 @@ function mergeCopies(results: SearchResult[], rank?: (id: string) => number): Se
   return [...groups.values()].map((group) => representative(group, rank));
 }
 
-/** `group` is in match order. */
+/** `group` is in match order. The copy shown takes the best score, which is what the group is ranked by. */
 function representative(group: SearchResult[], rank?: (id: string) => number): SearchResult {
   let chosen = group[0]!;
   if (rank) for (const r of group) if (rank(r.id) > rank(chosen.id)) chosen = r;
-  return { ...chosen, copies: group.filter((r) => r !== chosen).map((r) => r.id) };
+  return { ...chosen, score: group[0]!.score, copies: group.filter((r) => r !== chosen).map((r) => r.id) };
 }
 
 interface ConceptHit {
@@ -176,6 +177,7 @@ export class SearchEngine {
   private readonly vectors: IndexCache<string, VectorTable>;
   private readonly termCounts: IndexCache<string, number>;
   private readonly componentTotal: IndexCache<string, number>;
+  private readonly filterValues: IndexCache<string, string[]>;
 
   constructor(private readonly store: Store, providers?: CandidateProvider[]) {
     this.providers = providers ?? [new Fts5Provider(store)];
@@ -183,6 +185,7 @@ export class SearchEngine {
     this.vectors = new IndexCache(store);
     this.termCounts = new IndexCache(store);
     this.componentTotal = new IndexCache(store);
+    this.filterValues = new IndexCache(store);
   }
 
   search(rawQuery: string, filters: SearchFilters = {}, options: SearchOptions = {}): SearchResponse {
@@ -222,6 +225,9 @@ export class SearchEngine {
       where.clauses.push('c.id IN (SELECT value FROM json_each(?))');
       where.params.push(JSON.stringify(options.only));
     }
+    if (!this.componentTotal.get('all', () => this.store.countComponents())) notes.push('The index is empty. Add a library with `motif add <url-or-path>`; `motif catalog` lists some that work well.');
+    const named = query.raw.trim().toLowerCase();
+    if (named && !filters.library?.length && this.store.listSources().some((s) => s.id === named)) notes.push(`"${named}" is a library. To see its components, search with an empty query and the library filter set to ${named}.`);
     const terms = [...new Set(query.concepts.flatMap((c) => [c.term, ...c.related]))];
 
     if (!query.match) {
@@ -261,6 +267,7 @@ export class SearchEngine {
       if (semanticWeight) score = (1 - semanticWeight) * score + semanticWeight * Math.min(1, Math.max(0, (similarity!.scoreOf(rowid) - (best - SEMANTIC_SPAN)) / SEMANTIC_SPAN));
       if (result.category === 'icon' && !query.wantsIcons) score *= 0.6;
       if (result.category === 'sound' && !query.wantsSounds) score *= 0.5;
+      if (query.frameworks.length && !filters.framework?.length && !isNeutral(result.framework) && !query.frameworks.includes(result.framework)) score *= 0.6;
       scored.push({ ...result, score: Math.round(score * 1000) / 1000, matched: hits.filter((h) => h.score > 0).map((h) => h.label) });
     }
     scored.sort((a, b) => b.score - a.score || b.confidence - a.confidence || a.id.localeCompare(b.id));
@@ -431,7 +438,7 @@ export class SearchEngine {
       const ids = new Set<string>();
       for (const wanted of libraries) {
         const match = sources.filter((s) => s.id === wanted.toLowerCase() || s.name.toLowerCase() === wanted.toLowerCase());
-        if (match.length === 0) notes.push(`No source matches library "${wanted}".`);
+        if (match.length === 0) notes.push(`No source matches library "${wanted}".${sources.length ? ` The index has: ${sources.map((s) => s.id).join(', ')}.` : ''}`);
         for (const s of match) ids.add(s.id);
       }
       clauses.push(ids.size ? `c.source_id IN (${[...ids].map(() => '?').join(',')})` : '0');
@@ -439,6 +446,7 @@ export class SearchEngine {
     }
     const categories = list(filters.category).map((c) => c.toLowerCase());
     if (categories.length) {
+      this.noteUnknown('category', list(filters.category), notes);
       clauses.push(`c.category IN (${categories.map(() => '?').join(',')})`);
       params.push(...categories);
     }
@@ -449,11 +457,13 @@ export class SearchEngine {
     }
     const frameworks = list(filters.framework).map((f) => f.toLowerCase());
     if (frameworks.length) {
+      this.noteUnknown('framework', list(filters.framework), notes);
       clauses.push(`c.framework IN (${frameworks.map(() => '?').join(',')})`);
       params.push(...frameworks);
     }
     const licenses = list(filters.license);
     if (licenses.length) {
+      this.noteUnknown('licence', licenses.filter((l) => l.toLowerCase() !== 'unknown'), notes);
       const parts: string[] = [];
       for (const license of licenses) {
         if (license.toLowerCase() === 'unknown') {
@@ -465,8 +475,10 @@ export class SearchEngine {
       }
       clauses.push(`(${parts.join(' OR ')})`);
     }
-    const engines = list(filters.engine).map((e) => e.toLowerCase());
+    // A package name stands for its engine: `framer-motion` is indexed as `motion`, `three` as `three.js`.
+    const engines = list(filters.engine).map((e) => e.toLowerCase()).map((e) => enginesForPackages([e])[0] ?? e);
     if (engines.length) {
+      this.noteUnknown('engine', engines, notes);
       clauses.push(`(${engines.map(() => `instr(' ' || c.engines || ' ', ' ' || ? || ' ') > 0`).join(' OR ')})`);
       params.push(...engines);
     }
@@ -477,7 +489,31 @@ export class SearchEngine {
     }
     return { clauses, params };
   }
+
+  /** A filter value that no component has is usually a slip, so name the values that exist. */
+  private noteUnknown(filter: keyof typeof FILTER_COLUMNS, wanted: string[], notes: string[]): void {
+    const known = this.filterValues.get(filter, () => {
+      const counts = new Map<string, number>();
+      for (const column of FILTER_COLUMNS[filter]) {
+        const rows = this.store.db.prepare(`SELECT ${column} AS value, COUNT(*) AS n FROM components WHERE ${column} <> '' GROUP BY 1`).all() as { value: string; n: number }[];
+        for (const { value, n } of rows) {
+          for (const one of filter === 'engine' ? value.split(' ') : [value]) counts.set(one, (counts.get(one) ?? 0) + Number(n));
+        }
+      }
+      return [...counts].sort((a, b) => b[1] - a[1]).map(([value]) => value);
+    });
+    if (!known.length) return;
+    const names = new Set(known.map((v) => v.toLowerCase()));
+    for (const value of wanted) {
+      if (!names.has(value.toLowerCase())) notes.push(`No component has the ${filter} "${value}". The index has: ${known.slice(0, 20).join(', ')}.`);
+    }
+  }
 }
+
+/** Components without a framework of their own work in any project. */
+const isNeutral = (framework: string): boolean => framework === 'html' || framework === 'unknown';
+
+const FILTER_COLUMNS = { category: ['category'], framework: ['framework'], licence: ['license_spdx', 'license_name'], engine: ['engines'] };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.trunc(value)));

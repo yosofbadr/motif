@@ -7,7 +7,7 @@ Your coding agent searches the same index. When a choice is a matter of taste, i
 ![Browsing components from three libraries](docs/images/browse.webp)
 
 - Search by what a component does, such as "count up when it scrolls into view". Keyword and semantic search both run locally.
-- See components running, not recordings of them. Change the example, width and background, and read the props, licence and dependencies.
+- See components running, not recordings of them. Change the example, width and background, and read the props, licence and dependencies. Press F to hide everything but the component.
 - Copy the source, the install command, or a prompt that tells your agent exactly which component to use.
 - Open anything from Raycast.
 
@@ -64,7 +64,7 @@ A TypeScript engine does the indexing and search, and stores everything in one S
 
 Motif never runs scripts from the libraries you add, and never installs their packages. Component previews run in a sandbox and load npm packages from esm.sh, so they need a connection. [Security](docs/security.md)
 
-Only React components can run. Vue, Svelte and Astro components are searchable, with their code. A component without a demo runs with sample text and data.
+Only React components can run. Vue, Svelte and Astro components are searchable, with their code. When your libraries mix frameworks, results name theirs and a filter narrows to one. A component without a demo runs with sample text and data.
 
 ## Development
 

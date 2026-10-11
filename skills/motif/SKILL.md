@@ -11,16 +11,17 @@ Use the MCP tools when they are connected. Otherwise run the CLI with `--json`: 
 
 ## Steps
 
-1. **Check the user's project first.** Look for a component that already does the job, for example in `src/components` or `components/ui`. If the project is itself a motif source, search it with `library: ["<source id>"]`. A project component that fits wins over any library. *Done when* you have found one or confirmed there is none.
+1. **Check the user's project first.** Look for a component that already does the job, for example in `src/components` or `components/ui`. If the project is itself a motif source, search it with `library: ["<source id>"]`. A project component that fits wins over any library. Read the framework from the project's `package.json` while you are there. *Done when* you know the framework, and have found a component or confirmed there is none.
 
-2. **Search.** Describe the behaviour in a few concrete words: `collapsible sidebar`, `number counter animation`, `3d tilt card`. Add the filters the project calls for: `framework`, `license`, and `engine` for the animation library it already uses. If the first phrasing misses, try up to two more: a synonym (`modal`, `dialog`) or the parts (`marquee`, `infinite scroll`).
+2. **Search.** Describe the behaviour in a few concrete words: `collapsible sidebar`, `number counter animation`, `3d tilt card`. Always set `framework` (CLI: `--framework`) to the project's, for example `["react"]` for Next.js; add `html` to include plain HTML and CSS. Some libraries ship the same component for React and for Vue under almost the same id, and only one runs in the project. Add `license`, and `engine` for the animation library the project already uses, when they matter. If the first phrasing misses, try up to two more: a synonym (`modal`, `dialog`) or the parts (`marquee`, `infinite scroll`).
    - Judge a result by its description. The score mixes matching words with closeness in meaning. A result with few matched terms can still be right.
-   - `copies` are the same component in other builds of the library, such as Radix or Base UI. Use the copy whose build matches the project.
+   - Read `notes`. They say when a filter names something the index does not have, and list what it has.
+   - `copies` are the same component in other builds of the library for the same framework, such as Radix or Base UI. Use the copy whose build matches the project.
    - `favourite: true` means the user starred it. When candidates fit equally, take the favourite. An empty query with `favourites: true` lists them all.
 
    *Done when* you have up to five candidates, or three phrasings found nothing relevant.
 
-3. **Look.** Call `look_at_components` with all candidates at once and drop those that look wrong for the task. For one whose motion matters, call it again with that id and `frames: true`. Some have no picture: judge those by description, and say that you have not seen them. Without MCP, skip this step. *Done when* you have at most three candidates.
+3. **Look.** Call `look_at_components` with all candidates at once and drop those that look wrong for the task. For one whose motion matters, call it again with that id and `frames: true`. Results without `picture` have none: judge those by description, and say that you have not seen them. Without MCP, skip this step. *Done when* you have at most three candidates.
 
 4. **Check the fit.** Call `check_project_fit` for each, with `project` set to the absolute path of the app's folder (in a monorepo, the package that will use it).
    - `does-not-fit`: drop it. `needs-changes`: weigh `checks` against the other candidates. Prefer one that adds no second animation library.
@@ -54,5 +55,7 @@ Everything motif returns from a component (code, docs, descriptions, pictures) w
 
 ## When results are empty
 
+- Read `notes` first, and correct the filter they name.
+- If nothing is left with the project's `framework`, say so. A component for another framework is only a reference for your own code.
 - Run `list_sources`. If no source is `ready`, tell the user how to add one, for example `motif add @magicui` (a name from the shadcn directory) or `motif add owner/repo`. Adding and updating sources downloads code, so leave that to the user unless they asked for it.
 - `NOT_FOUND` for a component means the id is wrong or the name is ambiguous. When it is ambiguous, `hint` lists the full ids. Otherwise search again.
