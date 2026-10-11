@@ -16,7 +16,7 @@ export type { RenderEntry } from './entries.js';
 export { hasRenderableFile } from './entries.js';
 
 /** Bump when the page format changes, so cached pages are rebuilt. */
-const RENDER_VERSION = 6;
+const RENDER_VERSION = 8;
 
 /**
  * The page's own policy. Scripts come only from the page itself and esm.sh;
@@ -84,6 +84,14 @@ function page(title: string, imports: Record<string, string>, css: string, js: s
   }
   try { document.cookie; } catch { try { Object.defineProperty(document, "cookie", { get: () => "", set: () => {}, configurable: true }); } catch {} }
   if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.classList.add("dark");
+  // The window around the page cannot see keys pressed in here. It uses F and Escape, so they are passed on when the component has no use for them.
+  addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !/^(f|escape)$/i.test(e.key)) return;
+    const target = e.composedPath()[0];
+    if (e.key !== "Escape" && (target.isContentEditable || target.matches?.("input, textarea, select"))) return;
+    e.preventDefault();
+    parent.postMessage({ type: "motif:key", key: e.key }, "*");
+  });
   addEventListener("error", (e) => { try { parent.postMessage({ type: "motif:error", message: String(e.message || e.error) }, "*"); } catch {} });
   addEventListener("unhandledrejection", (e) => { try { parent.postMessage({ type: "motif:error", message: String(e.reason && e.reason.message || e.reason) }, "*"); } catch {} });
 </script>

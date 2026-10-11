@@ -121,6 +121,7 @@ describe('shortlists over MCP', () => {
 
     const listed = await call('list_shortlists', { status: ['rejected'] });
     expect(listed.data.shortlists.map((s: { id: number }) => s.id)).toEqual([1]);
+    expect(listed.data.shortlists[0].options).toEqual(['app/sidebar', 'reg/fancy-accordion']);
     await client.close();
     motif.close();
   });

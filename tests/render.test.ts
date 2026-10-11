@@ -2,8 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { bundleEntry } from '../src/core/render/bundle.js';
+import { renderEntries } from '../src/core/render/entries.js';
 import { importMap, packageVersions, workspaceTargets } from '../src/core/render/packages.js';
 import { compileStyles, topLevel } from '../src/core/render/styles.js';
+import type { StoredComponent } from '../src/shared/types.js';
 import { cleanupTempDirs, tempDir, writeTree } from './helpers/fixtures.js';
 
 afterEach(cleanupTempDirs);
@@ -60,6 +62,41 @@ describe('bundling', () => {
     });
     fs.symlinkSync(path.join(outside, 'secret.ts'), path.join(root, 'src/secret.ts'));
     await expect(bundleEntry(root, path.join(root, 'src/Linked.tsx'), 'Linked', 1_000_000)).rejects.toThrow(/outside the library/);
+  });
+});
+
+describe('entries', () => {
+  /** What the picker lists for a component with these examples, best first. */
+  function labels(examples: Record<string, string>) {
+    const root = writeTree(tempDir('render-entries-'), { 'src/Glow.tsx': glow, ...examples });
+    const component = {
+      slug: 'glow',
+      framework: { value: 'react' },
+      files: [{ path: 'src/Glow.tsx', role: 'source' }],
+      examples: Object.keys(examples).map((file) => ({ path: file, role: 'example' })),
+    } as unknown as StoredComponent;
+    return renderEntries(component, root, 1_000_000).map((entry) => entry.label);
+  }
+
+  test('a demo comes before the component', () => {
+    expect(labels({ 'demo/glow-demo.tsx': `import Glow from '../src/Glow';\nexport default function GlowDemo() { return <Glow />; }\n` })).toEqual(['glow-demo', 'Glow (component)']);
+  });
+
+  test('presets, tests and docs pages are left out', () => {
+    const parts = ['Tabs', 'PropTable', 'Slider', 'Switch', 'CodeExample', 'Dependencies'];
+    expect(labels({
+      'demo/presets/Glow.js': `export const LOOK = { color: '#fff' };\nexport const presetProps = (name) => ({ ...LOOK, name });\n`,
+      'tests/glow.spec.ts': `import { test } from '@playwright/test';\ntest('glows', () => {});\n`,
+      'demo/GlowDemo.jsx': `${parts.map((part) => `import ${part} from '../components/${part}';`).join('\n')}\nexport default function GlowDemo() { return <Tabs />; }\n`,
+    })).toEqual(['Glow (component)']);
+  });
+
+  test('a demo made of its own parts stays, and so does one that assigns its exports', () => {
+    const parts = ['one', 'two', 'three', 'four', 'five', 'six'];
+    expect(labels({
+      'demo/glow-page.tsx': `${parts.map((part) => `import ${part} from './parts/${part}';`).join('\n')}\nexport default function GlowPage() { return null; }\n`,
+      'demo/glow-old.js': `module.exports = function GlowOld() { return null; };\n`,
+    }).sort()).toEqual(['Glow (component)', 'glow-old', 'glow-page']);
   });
 });
 

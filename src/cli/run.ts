@@ -11,7 +11,7 @@ import { VERSION } from '../version.js';
 import { conciseInspect } from '../core/present.js';
 import { presetRules } from '../core/demos.js';
 import { colors, formatIndexStats, formatInspect, formatSearch, formatShortlist, formatShortlistList, formatFavourites, formatDemoRules, formatClipPlan, formatClipOutcomes, formatClipSummary, formatCategories, formatCatalog,
-  formatDirectory, DEMO_BASIS, formatSource, formatSources, formatUpdateResults, type Colors } from './format.js';
+  formatDirectory, DEMO_BASIS, formatSource, formatSources, formatUpdateResults, plural, type Colors } from './format.js';
 
 export interface CliIO {
   stdout: (text: string) => void;
@@ -351,7 +351,7 @@ export function buildProgram(io: CliIO, state: { exitCode: number; ctx: CliConte
         const c = ctx.c;
         const fmt = (o: Record<string, number>) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(', ');
         return [
-          `${c.bold(String(stats.components))} components in ${stats.sources} sources · database ${(stats.databaseBytes / 1024 / 1024).toFixed(1)} MB (${stats.database})`,
+          `${c.bold(String(stats.components))} components in ${plural(stats.sources, 'source')}${stats.componentsWithoutCopies < stats.components ? ` (${stats.componentsWithoutCopies} with copies counted once)` : ''} · database ${(stats.databaseBytes / 1024 / 1024).toFixed(1)} MB (${stats.database})`,
           `${c.dim('sources    ')} ${stats.bySource.map((s) => `${s.id} ${s.components}`).join(', ')}`,
           `${c.dim('categories ')} ${fmt(stats.byCategory)}`,
           `${c.dim('frameworks ')} ${fmt(stats.byFramework)}`,
@@ -362,11 +362,12 @@ export function buildProgram(io: CliIO, state: { exitCode: number; ctx: CliConte
 
   program
     .command('categories')
-    .description('components per library and category, with copies counted once')
+    .description('components per library, category and framework, with copies counted once')
     .option('--exclude-category <name>', 'leave out this category, e.g. sound (repeatable)', collect)
-    .action((options: { excludeCategory?: string[] }, command: Command) => {
+    .option('-f, --framework <name>', 'count only this framework, e.g. vue (repeatable)', collect)
+    .action((options: { excludeCategory?: string[]; framework?: string[] }, command: Command) => {
       const ctx = ctxFor(command);
-      const counts = ctx.app().categories({ excludeCategory: options.excludeCategory });
+      const counts = ctx.app().categories(options);
       ctx.ok(counts, () => formatCategories(counts, ctx.c));
     });
 

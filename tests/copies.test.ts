@@ -127,3 +127,15 @@ test('categories count copies once; --exclude-category leaves a category out', a
   const paged = await cli(home, ['search', '-n', '1', '--offset', '1', '--exclude-category', tooltip.category!, '--json']);
   expect(paged.json.data.results).toHaveLength(without.total > 1 ? 1 : 0);
 });
+
+test('a merged result is shown with the score it is ranked by', async () => {
+  const motif = openMotif();
+  await motif.addSource(libraryWithCopies(), { name: 'lib' });
+  const best = motif.search('radix tooltip', {}, { allCopies: true }).results[0]!;
+  const other = motif.search('radix tooltip', {}, { allCopies: true }).results.find((r) => r.name === 'Tooltip' && r.id !== best.id)!;
+  fs.mkdirSync(motif.paths.previewsDir, { recursive: true });
+  fs.writeFileSync(motif.previews.target(other.id), 'gif');
+  const merged = motif.search('radix tooltip').results;
+  expect(merged[0]).toMatchObject({ id: other.id, score: best.score });
+  motif.close();
+});

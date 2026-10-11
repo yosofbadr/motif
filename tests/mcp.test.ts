@@ -61,6 +61,18 @@ describe('MCP server', () => {
     expect(result.structuredContent).toMatchObject({ results: expect.any(Array) });
   });
 
+  test('search results carry what a choice needs, and leave the rest to inspect_component', async () => {
+    const { results } = payload(await client.callTool({ name: 'search_components', arguments: { query: 'fancy accordion', limit: 1 } }));
+    expect(results[0]).toMatchObject({ id: 'reg/fancy-accordion', library: 'reg', framework: 'react', category: 'disclosure', license: 'MIT', score: expect.any(Number) });
+    for (const field of ['sourceId', 'upstreamUrl', 'tags', 'confidence', 'copies', 'path']) expect(results[0]).not.toHaveProperty(field);
+  });
+
+  test('search_components can leave a category out', async () => {
+    const search = async (args: object) => payload(await client.callTool({ name: 'search_components', arguments: { query: '', ...args } })).results.map((r: { category: string }) => r.category);
+    expect(await search({})).toContain('navigation');
+    expect(await search({ exclude_category: ['navigation'] })).not.toContain('navigation');
+  });
+
   test('search_components with filters', async () => {
     const data = payload(await client.callTool({ name: 'search_components', arguments: { query: '', license: ['unknown'], limit: 10 } }));
     expect(data.results.every((r: { library: string }) => r.library === 'app')).toBe(true);
@@ -118,6 +130,12 @@ describe('MCP server', () => {
     const result = await client.callTool({ name: 'search_components', arguments: { query: 'x', limit: 5000 } }).catch((e: Error) => ({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: e.message }) }] }));
     expect(result.isError).toBe(true);
   });
+});
+
+test('a misspelled argument fails instead of being ignored', async () => {
+  const result = await client.callTool({ name: 'search_components', arguments: { query: 'accordion', frameworks: ['vue'] } });
+  expect(result.isError).toBe(true);
+  expect((result.content as { text: string }[])[0]!.text).toContain('frameworks');
 });
 
 describe('stdio transport', () => {

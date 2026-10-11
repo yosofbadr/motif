@@ -144,7 +144,7 @@ function localOrigin(absolute: string): OriginSpec {
   try {
     real = fs.realpathSync(absolute);
   } catch {
-    throw new MotifError('NOT_FOUND', `Local directory not found: ${absolute}`);
+    throw new MotifError('NOT_FOUND', `Local directory not found: ${absolute}`, { hint: 'Check the path. For a GitHub repository, pass `owner/repo` or its URL.' });
   }
   if (!fs.statSync(real).isDirectory()) throw new MotifError('INVALID_SOURCE', `Not a directory: ${real}`);
   const name = path.basename(real) || 'local';

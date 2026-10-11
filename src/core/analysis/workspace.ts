@@ -6,10 +6,11 @@ import { analyzeCode, type CodeAnalysis } from './code.js';
 import { analyzeDoc, type DocAnalysis } from './docs.js';
 import { readTextFile, tryResolveInside, type FileEntry } from './fs-safe.js';
 import { classifyLicenseText, isLicenseFileName, licenseFromPackageJson, licenseFromReadme } from './license.js';
+import { readPnpmCatalog, resolveRange } from './pnpm-catalog.js';
 import { detectSignals } from './signals.js';
 
 /** Bump when analysis output changes so cached results are recomputed. */
-export const ANALYZER_VERSION = 4;
+export const ANALYZER_VERSION = 5;
 
 export interface StyleAnalysis {
   kind: 'style';
@@ -235,6 +236,7 @@ export class Workspace {
   private readmeLicense: LicenseInfo | null = null;
 
   private loadPackagesAndLicenses(): void {
+    const catalog = readPnpmCatalog(this.root, this.limits.maxFileBytes);
     for (const file of this.files) {
       const base = baseOf(file.path);
       const dir = dirOf(file.path);
@@ -246,10 +248,10 @@ export class Workspace {
           const deps = json[field];
           if (deps && typeof deps === 'object') {
             for (const [name, version] of Object.entries(deps as Record<string, unknown>)) {
-              if (typeof version === 'string') {
-                dependencies[name] ??= version;
-                this.declaredPackages.add(name);
-              }
+              if (typeof version !== 'string') continue;
+              this.declaredPackages.add(name);
+              const range = resolveRange(name, version, catalog);
+              if (range) dependencies[name] ??= range;
             }
           }
         }

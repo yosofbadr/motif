@@ -5,7 +5,7 @@ import { registryRefName } from '../analysis/registry.js';
 import { scanRootOf } from '../indexer/indexer.js';
 import { licenseGuidance, type Motif } from '../motif.js';
 import { needsOf, withoutAlias } from './component.js';
-import { findImport, isPackageName, readProject, versionIn, type PackageManager, type Project } from './project.js';
+import { findImport, isPackageName, readProject, undeclaredFramework, versionIn, type PackageManager, type Project } from './project.js';
 import { compareVersions, majorOf } from './versions.js';
 
 /**
@@ -150,7 +150,11 @@ export function checkFit(motif: Motif, ref: string, projectDir: string): Fit {
   const checks: FitCheck[] = [];
   const check = (topic: FitCheck['topic'], level: FitCheck['level'], message: string) => checks.push({ topic, level, message });
 
-  if (!neutral && !project.frameworks.length) check('framework', 'problem', `It needs ${framework}, which the project does not declare.`);
+  if (!neutral && !project.frameworks.length) {
+    const installed = undeclaredFramework(project, framework);
+    if (installed) check('framework', 'warn', `It needs ${framework}. The project does not declare it, but ${installed} is installed, probably through another package.`);
+    else check('framework', 'problem', `It needs ${framework}, which the project does not declare.`);
+  }
 
   const libraryReact = needs.libraryVersions.get('react') ?? null;
   if (framework === 'react' && react) {

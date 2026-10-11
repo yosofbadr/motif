@@ -56,7 +56,12 @@ motif picks the type from the input and prints the rule that matched. `--type gi
 motif search "collapsible sidebar with smooth animation"
 motif search marquee --library magicui --engine motion
 motif search "" --category overlay --license MIT
+motif search "tilt card" --framework react
 ```
+
+Some libraries ship a component for React and for Vue. Each version is its own result, and `--framework` keeps one. Without the filter, a framework named in the query ("vue tilt card") puts its version first.
+
+`--engine` also takes a package name: `framer-motion` finds what is indexed as `motion`. A filter value that no component has gives a note with the values that exist. `motif categories --framework vue` counts what one framework has.
 
 An empty query browses with filters only. `--license unknown` finds components with no licence. Copies of a component in one library are [merged](architecture.md#search) unless you pass `--all-copies`. `total` is a minimum when `totalIsLowerBound` is true.
 

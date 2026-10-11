@@ -58,6 +58,8 @@ export type ClipOutcome =
 export interface CategoryCounts {
   sources: { id: string; name: string; dye: Dye; count: number }[];
   categories: { sourceId: string; category: string; count: number }[];
+  /** Every framework in the index, largest first. The `framework` option does not narrow this. */
+  frameworks: { framework: string; count: number }[];
 }
 
 /** Clips made from a library's own videos after `add` or `update`. */
@@ -806,7 +808,11 @@ export class Motif {
         (f) => f.path === wanted || f.label === wanted || f.path.endsWith(`/${wanted}`) || f.label?.endsWith(`/${wanted}`),
       );
       selected = selected.filter((f, i) => selected.findIndex((g) => g.path === f.path && g.label === f.label) === i).slice(0, 1);
-      if (selected.length === 0) throw new MotifError('NOT_FOUND', `Component ${component.id} has no file "${options.file}".`);
+      if (selected.length === 0) {
+        throw new MotifError('NOT_FOUND', `Component ${component.id} has no file "${options.file}".`, {
+          hint: `Files: ${files.slice(0, 12).map((f) => f.label ?? f.path).join(', ')}`,
+        });
+      }
     } else {
       selected = options.all ? pool : files.filter((f) => f.role === 'source' || f.role === 'style');
       if (selected.length === 0) selected = files.slice(0, 1);
@@ -928,22 +934,30 @@ export class Motif {
    * framework) count once. The category list leaves out uncategorised
    * components; the library totals include them.
    */
-  categories(options: { excludeCategory?: string[] } = {}): CategoryCounts {
-    const excluded = JSON.stringify((options.excludeCategory ?? []).map((c) => c.trim().toLowerCase()).filter(Boolean));
-    return this.categoryCounts.get(excluded, () => {
-      const keep = `coalesce(c.category, '') NOT IN (SELECT value FROM json_each(?))`;
+  categories(options: { excludeCategory?: string[]; framework?: string[] } = {}): CategoryCounts {
+    const clean = (values: string[] = []) => JSON.stringify(values.map((v) => v.trim().toLowerCase()).filter(Boolean));
+    const excluded = clean(options.excludeCategory);
+    const frameworks = clean(options.framework);
+    return this.categoryCounts.get(`${excluded}${frameworks}`, () => {
+      const shown = `coalesce(c.category, '') NOT IN (SELECT value FROM json_each(?))`;
+      const keep = `${shown} AND (json_array_length(?) = 0 OR c.framework IN (SELECT value FROM json_each(?)))`;
+      const filter = [excluded, frameworks, frameworks];
       const totals = new Map(
-        (this.store.db.prepare(`SELECT c.source_id AS id, COUNT(DISTINCT ${COPY_KEY_SQL}) AS n FROM components c WHERE ${keep} GROUP BY 1`).all(excluded) as { id: string; n: number }[]).map((r) => [r.id, Number(r.n)]),
+        (this.store.db.prepare(`SELECT c.source_id AS id, COUNT(DISTINCT ${COPY_KEY_SQL}) AS n FROM components c WHERE ${keep} GROUP BY 1`).all(...filter) as { id: string; n: number }[]).map((r) => [r.id, Number(r.n)]),
       );
       const rows = this.store.db
         .prepare(
           `SELECT c.source_id AS sourceId, c.category AS category, COUNT(DISTINCT ${COPY_KEY_SQL}) AS count FROM components c
            WHERE c.category IS NOT NULL AND ${keep} GROUP BY 1, 2 ORDER BY 1, count DESC, 2`,
         )
-        .all(excluded) as { sourceId: string; category: string; count: number }[];
+        .all(...filter) as { sourceId: string; category: string; count: number }[];
+      const perFramework = this.store.db
+        .prepare(`SELECT c.framework AS framework, COUNT(DISTINCT ${COPY_KEY_SQL}) AS count FROM components c WHERE ${shown} GROUP BY 1 ORDER BY count DESC, 1`)
+        .all(excluded) as { framework: string; count: number }[];
       return {
         sources: this.listSources().map((s) => ({ id: s.id, name: s.name, dye: s.dye, count: totals.get(s.id) ?? 0 })),
         categories: rows.map((r) => ({ sourceId: r.sourceId, category: r.category, count: Number(r.count) })),
+        frameworks: perFramework.map((r) => ({ framework: r.framework, count: Number(r.count) })),
       };
     });
   }
@@ -951,7 +965,7 @@ export class Motif {
   stats() {
     const sources = this.store.listSources().map((s) => ({ id: s.id, type: s.type, status: s.status, components: this.store.countComponents(s.id), indexedAt: s.indexedAt }));
     const categories = this.store.db
-      .prepare("SELECT coalesce(category, 'uncategorized') AS category, COUNT(*) AS n FROM components GROUP BY 1 ORDER BY n DESC")
+      .prepare("SELECT coalesce(category, 'uncategorised') AS category, COUNT(*) AS n FROM components GROUP BY 1 ORDER BY n DESC")
       .all() as { category: string; n: number }[];
     const frameworks = this.store.db.prepare('SELECT framework, COUNT(*) AS n FROM components GROUP BY 1 ORDER BY n DESC').all() as { framework: string; n: number }[];
     const licenses = this.store.db
@@ -959,6 +973,8 @@ export class Motif {
       .all() as { license: string; n: number }[];
     return {
       ...this.info(),
+      /** Copies of one component counted once, as in search and `categories()`. */
+      componentsWithoutCopies: this.categories().sources.reduce((sum, s) => sum + s.count, 0),
       bySource: sources,
       byCategory: Object.fromEntries(categories.map((r) => [r.category, Number(r.n)])),
       byFramework: Object.fromEntries(frameworks.map((r) => [r.framework, Number(r.n)])),
