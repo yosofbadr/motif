@@ -1,19 +1,24 @@
 import { getJson } from './api.js';
+import { report } from './notice.js';
 import { onRenderReport, onSystemTheme, reducedMotion, setTheme } from './render.js';
 import { Tile } from './tile.js';
 
 const PAGE_SIZE = 48;
 const RENDER_WIDTH = 960;
-/** Tiles that fast scrolling passes over never start. */
+/** Tiles that fast scrolling or the pointer pass over never start. */
 const START_DELAY = 120;
-/** Live component iframes allowed on screen at once; clips are images and uncapped. */
-const MAX_LIVE_FRAMES = 6;
+/** Each one can be a whole page with its own animation. */
+const MAX_MOVING = 6;
+
+const canHover = matchMedia('(hover: hover)');
+
+/** A still picture says enough until the pointer asks for more. Without a picture or a pointer, a tile starts by itself. */
+const startsAlone = (tile) => !reducedMotion.matches && !(tile.row.poster && canHover.matches);
 
 /**
  * The search results as tiles, with more loaded near the end of the page.
- * Tiles move only while they are on screen, capped to the closest live
- * iframes so large clip-less libraries stay responsive. With reduced motion
- * they wait for the pointer or the keyboard focus.
+ * The tile under the pointer or with the keyboard focus moves, and so do the
+ * nearest of those that start by themselves. With reduced motion none of those do.
  */
 export class Grid {
   #element;
@@ -24,32 +29,25 @@ export class Grid {
   #tiles = [];
   #byElement = new Map();
   #visible = new Set();
-  #focused = null;
-  #timers = new Map();
-  #syncTimer = null;
+  /** The tiles the reader is on. */
+  #asked = { pointer: undefined, focus: undefined };
+  #timer = null;
+  #found = { total: 0, atLeast: false };
   #request = null;
   #complete = false;
   #paused = false;
 
   #visibility = new IntersectionObserver((entries) => {
-    let liveChanged = false;
     for (const { target, isIntersecting } of entries) {
       const tile = this.#byElement.get(target);
       if (!tile) continue;
-      if (isIntersecting) {
-        this.#visible.add(tile);
-        if (!reducedMotion.matches) {
-          if (tile.row.clip) this.#startSoon(tile);
-          else liveChanged = true;
-        }
-      } else {
+      if (isIntersecting) this.#visible.add(tile);
+      else {
         this.#visible.delete(tile);
-        if (this.#focused === tile) this.#focused = null;
-        this.#stop(tile);
-        if (!tile.row.clip) liveChanged = true;
+        tile.stop();
       }
     }
-    if (liveChanged && !reducedMotion.matches) this.#syncLive();
+    this.#syncSoon();
   }, { rootMargin: '150px 0px' });
 
   #end = new IntersectionObserver((entries) => {
@@ -67,26 +65,21 @@ export class Grid {
     this.#onResults = onResults;
 
     new ResizeObserver(() => this.#rescale()).observe(element);
-    addEventListener('scroll', () => {
-      if (this.#paused || reducedMotion.matches) return;
-      clearTimeout(this.#syncTimer);
-      this.#syncTimer = setTimeout(() => this.#syncLive(), START_DELAY);
-    }, { passive: true });
+    addEventListener('scroll', () => this.#syncSoon(), { passive: true });
     element.addEventListener('click', ({ target }) => {
       const button = target.closest('[data-action]');
       if (button) onAction(button.dataset.action, this.#byElement.get(button.closest('.tile')).row);
     });
-    for (const type of ['pointerover', 'focusin']) {
-      element.addEventListener(type, (event) => {
-        const tile = this.#byElement.get(event.target.closest('.tile'));
-        if (!tile) return;
-        if (reducedMotion.matches) this.#startSoon(tile);
-        else if (!tile.row.clip && tile !== this.#focused) {
-          this.#focused = tile;
-          this.#syncLive();
-        }
-      });
-    }
+    const ask = (by, node) => {
+      const tile = this.#byElement.get(node?.closest('.tile'));
+      if (tile === this.#asked[by]) return;
+      this.#asked[by] = tile;
+      this.#syncSoon();
+    };
+    element.addEventListener('pointerover', ({ target }) => ask('pointer', target));
+    element.addEventListener('pointerleave', () => ask('pointer', null));
+    element.addEventListener('focusin', ({ target }) => ask('focus', target));
+    element.addEventListener('focusout', ({ relatedTarget }) => ask('focus', relatedTarget));
     onRenderReport((source, error) => this.#tiles.find((tile) => tile.iframe?.contentWindow === source)?.report(error));
     onSystemTheme((theme) => {
       for (const { iframe } of this.#tiles) if (iframe) setTheme(iframe, theme);
@@ -110,8 +103,8 @@ export class Grid {
   /** While something covers the grid, its renders stop and leave the CPU to that. */
   pause() {
     this.#paused = true;
-    clearTimeout(this.#syncTimer);
-    for (const tile of this.#tiles) this.#stop(tile);
+    clearTimeout(this.#timer);
+    for (const tile of this.#tiles) tile.stop();
   }
 
   resume() {
@@ -120,22 +113,51 @@ export class Grid {
   }
 
   focus(id) {
-    this.#tiles.find((tile) => tile.row.id === id)?.link.focus();
+    this.#tiles.find((tile) => tile.row.id === id)?.focus();
   }
 
   mark(id, state) {
     this.#tiles.find((tile) => tile.row.id === id)?.mark(state);
   }
 
-  /** Move the focus from one tile to another. Up and down keep the column. */
+  /** Drop the tiles that no longer belong, such as a favourite that lost its star. The focus goes to the next one. */
+  keep(belongs) {
+    const dropped = this.#tiles.filter((tile) => !belongs(tile.row));
+    if (!dropped.length) return;
+    const focused = this.#focusedIndex();
+    this.#tiles = this.#tiles.filter((tile) => !dropped.includes(tile));
+    for (const tile of dropped) {
+      tile.stop();
+      this.#visibility.unobserve(tile.element);
+      this.#visible.delete(tile);
+      this.#byElement.delete(tile.element);
+      tile.element.remove();
+    }
+    this.#found.total -= dropped.length;
+    this.#onResults(this.#found);
+    if (focused >= 0) (this.#tiles[focused] ?? this.#tiles.at(-1))?.focus();
+  }
+
+  /** The best match, for Enter in the search field. */
+  focusFirst() {
+    this.#tiles[0]?.focus();
+  }
+
+  /** Move the focus from one tile to another, or onto the first one in sight. Up and down keep the column. */
   move(key) {
-    const from = this.#tiles.findIndex((tile) => tile.link === document.activeElement);
-    if (from < 0) return false;
+    const from = this.#focusedIndex();
+    if (from < 0) {
+      (this.#tiles.find((tile) => tile.element.getBoundingClientRect().top >= 0) ?? this.#tiles[0])?.focus();
+      return;
+    }
     const top = this.#element.firstElementChild.offsetTop;
     const columns = this.#tiles.filter((tile) => tile.element.offsetTop === top).length;
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns }[key];
-    this.#tiles[from + step]?.link.focus();
-    return true;
+    this.#tiles[from + step]?.focus();
+  }
+
+  #focusedIndex() {
+    return this.#tiles.findIndex((tile) => tile.element.contains(document.activeElement));
   }
 
   async #load(offset) {
@@ -145,16 +167,21 @@ export class Grid {
     try {
       const page = await getJson('/api/search', { ...this.#query, offset, limit: PAGE_SIZE }, request.signal);
       if (offset === 0) this.#clear();
-      this.#append(page.results);
-      this.#onResults({ total: page.total, atLeast: page.totalIsLowerBound, error: null });
-      this.#complete = page.results.length < PAGE_SIZE;
+      // The index may have changed between two pages, which moves some results to the next one.
+      const known = new Set(this.rows.map((row) => row.id));
+      const fresh = page.results.filter((row) => !known.has(row.id));
+      this.#append(fresh);
+      this.#found = { total: page.total, atLeast: page.totalIsLowerBound };
+      this.#onResults(this.#found);
+      this.#complete = page.results.length < PAGE_SIZE || !fresh.length;
       // Observing again asks once more, in case the page did not fill the window.
       this.#end.disconnect();
       this.#end.observe(this.#sentinel);
     } catch (error) {
       if (request.signal.aborted) return;
-      if (offset === 0) this.#clear();
-      this.#onResults({ total: 0, atLeast: false, error: error.message });
+      if (offset > 0) return report(error);
+      this.#clear();
+      this.#onResults({ total: 0, atLeast: false, error });
     } finally {
       if (this.#request === request) this.#request = null;
     }
@@ -172,11 +199,10 @@ export class Grid {
   }
 
   #clear() {
-    clearTimeout(this.#syncTimer);
-    for (const tile of this.#tiles) this.#stop(tile);
+    for (const tile of this.#tiles) tile.stop();
     this.#visibility.disconnect();
     this.#visible.clear();
-    this.#focused = null;
+    this.#asked = { pointer: undefined, focus: undefined };
     this.#byElement.clear();
     this.#tiles = [];
     this.#element.replaceChildren();
@@ -189,37 +215,24 @@ export class Grid {
     this.#visibility.observe(tile.element);
   }
 
-  /** Keep at most MAX_LIVE_FRAMES live iframes active, picking the focused tile and those closest to viewport center. */
-  #syncLive() {
-    if (this.#paused) return;
-    const mid = innerHeight / 2;
-    const candidates = [...this.#visible].filter((tile) => tile.canMove && !tile.row.clip);
-    candidates.sort((a, b) => {
-      if (a === this.#focused) return -1;
-      if (b === this.#focused) return 1;
-      const ra = a.element.getBoundingClientRect();
-      const rb = b.element.getBoundingClientRect();
-      return Math.abs(ra.top + ra.height / 2 - mid) - Math.abs(rb.top + rb.height / 2 - mid);
-    });
-    const wanted = new Set(candidates.slice(0, MAX_LIVE_FRAMES));
-    for (const tile of candidates) {
-      if (wanted.has(tile)) this.#startSoon(tile);
-      else this.#stop(tile);
+  #syncSoon() {
+    clearTimeout(this.#timer);
+    if (!this.#paused) this.#timer = setTimeout(() => this.#sync(), START_DELAY);
+  }
+
+  #sync() {
+    const middle = innerHeight / 2;
+    const distance = ({ element }) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return Math.abs((top + bottom) / 2 - middle);
+    };
+    const nearest = [...this.#visible].filter(startsAlone).map((tile) => [distance(tile), tile]).sort(([a], [b]) => a - b).map(([, tile]) => tile);
+    const wanted = [this.#asked.pointer, this.#asked.focus, ...nearest].filter((tile) => this.#visible.has(tile) && tile.canMove);
+    const moving = new Set(wanted.slice(0, MAX_MOVING));
+    for (const tile of this.#visible) {
+      if (moving.has(tile)) tile.start();
+      else tile.stop();
     }
-  }
-
-  #startSoon(tile) {
-    if (this.#paused || tile.iframe || this.#timers.has(tile)) return;
-    this.#timers.set(tile, setTimeout(() => {
-      this.#timers.delete(tile);
-      tile.start();
-    }, START_DELAY));
-  }
-
-  #stop(tile) {
-    clearTimeout(this.#timers.get(tile));
-    this.#timers.delete(tile);
-    tile.stop();
   }
 
   /** Components render at one desktop width and are scaled down to the tile. */

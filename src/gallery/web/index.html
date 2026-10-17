@@ -20,6 +20,7 @@
     <symbol id="icon-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
     <symbol id="icon-check" viewBox="0 0 16 16"><path d="m3 8.5 3.25 3.25L13 5"/></symbol>
     <symbol id="icon-close" viewBox="0 0 16 16"><path d="m4.5 4.5 7 7M11.5 4.5l-7 7"/></symbol>
+    <symbol id="icon-focus" viewBox="0 0 16 16"><path d="M2.75 6V2.75H6M10 2.75h3.25V6M13.25 10v3.25H10M6 13.25H2.75V10"/></symbol>
     <symbol id="icon-star" viewBox="0 0 16 16"><path d="m8 1.9 1.85 3.86 4.25.56-3.12 2.93.79 4.2L8 11.4l-3.77 2.05.79-4.2L1.9 6.32l4.25-.56z"/></symbol>
   </svg>
 
@@ -43,13 +44,14 @@
         <p id="count" role="status">&nbsp;</p>
       </div>
       <div id="place-actions" class="place-actions"></div>
+      <select id="framework" class="button" aria-label="Framework" autocomplete="off" hidden></select>
       <label class="search">
         <svg class="icon"><use href="#icon-search"/></svg>
         <input id="search" type="search" placeholder="Search" aria-label="Search components" aria-keyshortcuts="/" autocomplete="off" spellcheck="false">
       </label>
     </header>
     <div id="grid" class="grid"></div>
-    <p id="message" class="message" hidden></p>
+    <div id="message" class="message" hidden></div>
     <div id="sentinel"></div>
     <section id="shortlists" class="shortlists" aria-labelledby="title" hidden></section>
     <form id="draft" class="bar change" aria-label="New shortlist" hidden>
@@ -63,16 +65,21 @@
   <dialog id="preview" class="preview" aria-labelledby="preview-name">
     <header class="toolbar">
       <button id="back" class="button icon-button" type="button" aria-label="Back to the grid" title="Back (Esc)"><svg class="icon"><use href="#icon-back"/></svg></button>
-      <div class="segmented" role="group" aria-label="Results">
+      <div id="steps" class="segmented" role="group" aria-label="Results">
         <button id="previous" type="button" aria-label="Previous component" title="Previous (left arrow)"><svg class="icon"><use href="#icon-previous"/></svg></button>
         <button id="next" type="button" aria-label="Next component" title="Next (right arrow)"><svg class="icon"><use href="#icon-next"/></svg></button>
       </div>
-      <div class="titles">
+      <div class="titles" aria-live="polite">
         <h2 id="preview-name"></h2>
         <p id="preview-library"></p>
       </div>
       <div class="controls">
         <select id="entry" class="button" aria-label="Example"></select>
+        <select id="variant" class="button" aria-label="Variant"></select>
+        <div id="views" class="segmented" role="group" aria-label="View">
+          <button type="button" value="preview" aria-pressed="true">Preview</button>
+          <button type="button" value="code" aria-pressed="false">Code</button>
+        </div>
         <div id="widths" class="segmented widths" role="group" aria-label="Preview width">
           <button type="button" value="" aria-pressed="true">Fit</button>
           <button type="button" value="1280" aria-pressed="false">1280</button>
@@ -84,6 +91,7 @@
           <button type="button" value="dark">Dark</button>
         </div>
         <button id="replay" class="button" type="button">Replay</button>
+        <button id="focus" class="button icon-button" type="button" aria-label="Focus mode" title="Focus mode (F)"><svg class="icon"><use href="#icon-focus"/></svg></button>
       </div>
     </header>
     <div class="preview-body">

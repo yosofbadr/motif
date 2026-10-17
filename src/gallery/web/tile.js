@@ -44,6 +44,12 @@ export class Tile {
     if (chosen !== undefined) this.#choose.setAttribute('aria-pressed', chosen);
   }
 
+  /** Scrolls the whole tile into view. The browser would only bring the name, which is what has the focus. */
+  focus() {
+    this.link.focus({ preventScroll: true });
+    this.element.scrollIntoView({ block: 'nearest' });
+  }
+
   get canMove() {
     return !this.#failed && (this.row.clip || this.row.renderable);
   }

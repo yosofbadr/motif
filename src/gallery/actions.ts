@@ -29,7 +29,7 @@ export function actionRoutes(motif: Motif, jobs: Jobs): Record<string, Action> {
   const libraryNamed = (id: string) => {
     const library = motif.listSources().find((source) => source.id === id);
     if (!library) throw new MotifError('NOT_FOUND', `There is no library "${id}".`);
-    return library.name;
+    return motif.catalog().find((entry) => entry.installed?.sourceId === id)?.name ?? library.name;
   };
 
   return {

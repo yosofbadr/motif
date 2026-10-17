@@ -91,7 +91,8 @@ main > .toolbar { position: sticky; top: 0; z-index: 1; }
 
 /* Grid */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 22px 18px; padding: 20px; }
-.tile { position: relative; min-width: 0; }
+/* The margins keep a tile that is scrolled to clear of the toolbar. */
+.tile { position: relative; min-width: 0; scroll-margin: calc(var(--toolbar-height) + 12px) 0 20px; }
 .frame { position: relative; aspect-ratio: 16 / 10; margin-bottom: 7px; border-radius: 5px; overflow: hidden; }
 .frame::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--hairline); border-radius: inherit; }
 .tile:hover .frame::after { border-color: var(--secondary); }
@@ -108,6 +109,7 @@ main > .toolbar { position: sticky; top: 0; z-index: 1; }
 .tile a::after { content: ''; position: absolute; inset: 0; }
 .tile:has(a:focus-visible) .frame { outline: 3px solid color-mix(in srgb, var(--focus) 65%, transparent); outline-offset: 2px; }
 .message { max-width: 44ch; margin: 18vh auto; padding: 0 20px; color: var(--secondary); text-align: center; text-wrap: balance; }
+.message .button { margin-top: 12px; color: var(--text); }
 
 /* The star stays on favourites, and the check on chosen components. The rest waits for the pointer. */
 .tile-buttons button { position: absolute; top: 7px; left: 7px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: var(--window); color: var(--secondary); box-shadow: 0 0 0 1px var(--hairline); }
@@ -131,7 +133,7 @@ main > .toolbar { position: sticky; top: 0; z-index: 1; }
 /* The bar under the grid or a shortlist */
 .bar { position: sticky; bottom: 16px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: min(760px, 100% - 40px); min-height: 44px; margin: 0 auto 16px; padding: 8px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--window); box-shadow: 0 6px 24px #0000001f; }
 .bar input { flex: 1; min-width: 180px; }
-.bar p { padding: 0 8px; }
+.bar p { padding: 0 8px; outline: none; }
 #grid[hidden] ~ #draft { display: none; }
 #draft-items { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin: 0; padding: 0; list-style: none; }
 #draft-items .button { gap: 4px; padding-right: 6px; }
@@ -186,12 +188,16 @@ main > .toolbar { position: sticky; top: 0; z-index: 1; }
 .preview[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .preview .toolbar { padding: 0 14px; }
 .controls { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
-.still :is(.widths, #themes, #replay) { display: none; }
+.still :is(.widths, #themes, #replay, #focus) { display: none; }
 .preview-body { display: grid; grid-template-columns: minmax(0, 1fr) 272px; }
-.stage { display: flex; overflow: auto; background: var(--sidebar); }
-.stage iframe { width: var(--width, 100%); height: 100%; flex: none; margin: auto; border: 0; }
-.stage .clip { width: 100%; height: 100%; object-fit: contain; }
-.stage figure { width: min(80%, 560px); margin: auto; }
+.preview.focused { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.focused .preview-body { grid-template-columns: minmax(0, 1fr); }
+.focused :is(.toolbar, .inspector) { display: none; }
+.stage { display: flex; overflow: hidden; background: var(--sidebar); }
+.stage iframe { width: var(--width, 100%); height: calc(100% / var(--scale, 1)); flex: none; margin: 0 auto; border: 0; transform-origin: 0 0; transform: scale(var(--scale, 1)); }
+.stage pre { width: 100%; margin: 0; padding: 16px 20px; overflow: auto; font: 12px/1.6 ui-monospace, monospace; tab-size: 2; outline-offset: -3px; }
+.stage figure { width: min(80%, 720px); margin: auto; }
+.stage .clip { display: block; width: 100%; max-height: 70dvh; object-fit: contain; }
 .stage .pattern { border-radius: 5px; }
 .stage figcaption { margin-top: 12px; color: var(--secondary); text-align: center; }
 .inspector { padding: 16px; overflow-y: auto; border-left: 1px solid var(--hairline); }
@@ -201,6 +207,18 @@ main > .toolbar { position: sticky; top: 0; z-index: 1; }
 .links a { color: inherit; text-decoration-color: var(--secondary); text-underline-offset: 2px; }
 .links a:hover { text-decoration-color: currentColor; }
 .actions { display: grid; gap: 6px; }
+.link { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline var(--secondary); text-underline-offset: 2px; }
+.link:hover { text-decoration-color: currentColor; }
+.inspector summary, .similar h3 { font-weight: 500; }
+.inspector ul { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.inspector code { font: 11px/1.4 ui-monospace, monospace; }
+.inspector li code.secondary { display: block; }
+.similar { display: grid; gap: 10px; }
+.similar a { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.similar a:hover strong { text-decoration: underline; text-underline-offset: 2px; }
+.similar :is(img, .pattern) { width: 72px; height: 45px; flex: none; border-radius: 4px; object-fit: cover; }
+.similar .row-text { gap: 0; }
+.similar .row-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inspector dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; }
 .inspector dt, .guidance { color: var(--secondary); }
 .inspector dd { overflow-wrap: anywhere; user-select: text; }
@@ -220,7 +238,10 @@ main > .toolbar { position: sticky; top: 0; z-index: 1; }
   .toolbar { padding-inline: 14px; }
   .search { width: 46%; }
   main > .toolbar { flex-wrap: wrap; padding-block: 8px; }
-  .place-actions { order: 1; width: 100%; }
+  /* Enough for the title to push the framework to the second row, next to the buttons. */
+  .titles { flex-basis: 30%; }
+  #framework { order: 2; flex: 1 1 80px; max-width: none; min-width: 0; }
+  .place-actions { order: 1; }
   .place-actions:empty { display: none; }
   .bar { width: calc(100% - 28px); }
   .bar input { flex-basis: 100%; }
@@ -228,8 +249,8 @@ main > .toolbar { position: sticky; top: 0; z-index: 1; }
   .grid { padding: 14px; }
   .preview[open] { display: block; overflow-y: auto; }
   .preview .toolbar { position: sticky; top: 0; z-index: 1; }
-  .controls { width: 100%; }
-  select.button { flex: 1; max-width: none; }
+  .controls { flex-wrap: wrap; width: 100%; }
+  .controls select { flex: 1 0 100%; max-width: none; }
   .widths { display: none; }
   .preview-body { display: block; }
   .stage { height: 62dvh; }
@@ -238,6 +259,8 @@ main > .toolbar { position: sticky; top: 0; z-index: 1; }
 
 /* Fingers need larger targets, and iOS zooms into fields with smaller text. */
 @media (pointer: coarse) {
+  /* Leaving focus mode takes a keyboard. */
+  #focus { display: none; }
   .button, .segmented button, .search input, .bar input, .sheet input, .nav-row { height: 36px; }
   .tile-buttons button { width: 36px; height: 36px; }
   .icon-button { padding: 0 10px; }

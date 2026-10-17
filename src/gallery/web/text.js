@@ -4,6 +4,27 @@ export function categoryTitle(category) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+const FRAMEWORKS = { react: 'React', vue: 'Vue', svelte: 'Svelte', vanilla: 'HTML and CSS', html: 'HTML and CSS' };
+const ENGINES = { gsap: 'GSAP', three: 'Three.js', ogl: 'OGL', webgl: 'WebGL', animejs: 'Anime.js', 'css-transitions': 'CSS transitions', 'css-keyframes': 'CSS keyframes' };
+
+export const frameworkName = (framework) => FRAMEWORKS[framework] ?? categoryTitle(framework);
+export const engineName = (engine) => ENGINES[engine] ?? categoryTitle(engine);
+
+const VARIANTS = { ts: 'TypeScript', js: 'JavaScript', tw: 'Tailwind', css: 'CSS' };
+
+/** `ts-tw` reads "TypeScript, Tailwind". Any other label is a copy's own name and stays as it is. */
+export function variantTitle(label) {
+  const words = label.split('-').map((part) => VARIANTS[part]);
+  return words.every(Boolean) ? words.join(', ') : label;
+}
+
+/** The frameworks to choose from. Those that share a name are one choice, with both in its value. */
+export function frameworkChoices(frameworks) {
+  const names = new Map();
+  for (const { framework } of frameworks) names.set(frameworkName(framework), [...(names.get(frameworkName(framework)) ?? []), framework]);
+  return [...names].map(([name, values]) => ({ name, value: values.sort().join(',') }));
+}
+
 /** One file as it is; several files each under a comment with their name. */
 export function sourceText(files) {
   const readable = files.filter((file) => file.content);

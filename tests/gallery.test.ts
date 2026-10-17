@@ -118,6 +118,14 @@ describe('API', () => {
       expect.objectContaining({ id: 'glowkit', name: 'glowkit', count: 2, type: 'local', license: 'MIT', licenseRestricted: false, status: 'ready', statusMessage: null, dye: motif.listSources()[0]!.dye }),
     ]);
     expect(libraries.categories).toEqual([{ sourceId: 'glowkit', category: 'button', count: 2 }]);
+    expect(libraries.frameworks).toEqual([{ framework: 'react', count: 2 }]);
+
+    const vue = await get('api/libraries?framework=vue');
+    expect(vue.sources).toEqual([expect.objectContaining({ id: 'glowkit', count: 0 })]);
+    expect(vue.categories).toEqual([]);
+    expect(vue.frameworks).toEqual(libraries.frameworks);
+    expect((await get('api/search?framework=vue')).total).toBe(0);
+    expect((await get('api/search?framework=vue,react')).total).toBe(2);
 
     expect((await get('api/similar?id=glowkit/glow-button')).results.map((r: { id: string }) => r.id)).toEqual(['glowkit/shine-button']);
 

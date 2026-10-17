@@ -20,8 +20,18 @@ const keyHeader = () => ({ 'X-Motif-Key': localStorage.getItem(STORED_KEY) ?? ''
 const allowChanges = (allowed) => document.documentElement.classList.toggle('can-change', allowed);
 export const canChange = () => document.documentElement.classList.contains('can-change');
 
+/** The browser's own words for a server that is gone, "Failed to fetch", say nothing about what to do. */
+async function request(path, options) {
+  try {
+    return await fetch(path, options);
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    throw Object.assign(new Error('The gallery server stopped answering.'), { hint: 'Run "motif gallery" to open it again.' });
+  }
+}
+
 export async function checkKey() {
-  const response = await fetch('/api/session', { headers: keyHeader() });
+  const response = await request('/api/session', { headers: keyHeader() });
   allowChanges((await response.json()).canChange);
 }
 
@@ -35,12 +45,12 @@ async function answer(response) {
 /** GET a JSON route. Parameters that are empty or unset are left out. */
 export async function getJson(path, parameters = {}, signal) {
   const query = new URLSearchParams(Object.entries(parameters).filter(([, value]) => value !== undefined && value !== null && value !== ''));
-  return answer(await fetch(`${path}?${query}`, { signal }));
+  return answer(await request(`${path}?${query}`, { signal }));
 }
 
 /** Change something. */
 export async function post(path, body) {
-  return answer(await fetch(path, { method: 'POST', headers: { ...keyHeader(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
+  return answer(await request(path, { method: 'POST', headers: { ...keyHeader(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
 }
 
 export const mediaUrl = (kind, id) => `/media/${kind}?${new URLSearchParams({ id })}`;

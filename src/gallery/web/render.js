@@ -22,6 +22,13 @@ export function renderFrame({ id, name }, { entry = 0, theme = systemTheme(), al
 export const setTheme = (frame, theme) => frame.contentWindow?.postMessage({ type: 'motif:theme', theme }, '*');
 export const replay = (frame) => frame.contentWindow?.postMessage({ type: 'motif:replay' }, '*');
 
+/** Calls back with the window and the key when F or Escape is pressed inside a component's page. */
+export function onRenderKey(listener) {
+  addEventListener('message', ({ data, source }) => {
+    if (data?.type === 'motif:key') listener(source, String(data.key));
+  });
+}
+
 /** Calls back with the window a report came from, and its error message, or null when the component has mounted. */
 export function onRenderReport(listener) {
   addEventListener('message', ({ data, source }) => {

@@ -38,7 +38,7 @@ export class Jobs {
         ({ job } = await getJson('/api/job'));
       }
     } catch (error) {
-      job = { status: 'failed', error: 'The gallery server stopped answering.', hint: 'Run "motif gallery" to open it again.' };
+      job = { status: 'failed', error: error.message, hint: error.hint };
     }
     this.current = null;
     await this.#onEnd(job);
