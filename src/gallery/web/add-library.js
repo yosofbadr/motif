@@ -35,6 +35,8 @@ export class AddLibrary {
   open() {
     this.#dialog.showModal();
     this.#field.focus();
+    // It may be back since the last time.
+    if (this.#directory?.state === 'unavailable') this.#directory = null;
     this.refresh();
   }
 

@@ -5,11 +5,17 @@ let timer;
 /** One line at the bottom of the window, over anything else that is open. */
 export function notify(text, hint) {
   const notice = $('#notice');
-  notice.replaceChildren(h('strong', {}, text), hint ? ` ${hint}` : '');
-  notice.hidePopover();
+  dismiss();
+  // Everything outside an open dialog is inert, and a screen reader would not read it out.
+  ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(notice);
   notice.showPopover();
+  notice.replaceChildren(h('strong', {}, text), hint ? ` ${hint}` : '');
+  timer = setTimeout(dismiss, hint ? 8000 : 5000);
+}
+
+export function dismiss() {
   clearTimeout(timer);
-  timer = setTimeout(() => notice.hidePopover(), hint ? 8000 : 5000);
+  $('#notice').hidePopover();
 }
 
 export const report = (error) => notify(error.message, error.hint);

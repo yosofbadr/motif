@@ -169,7 +169,11 @@ export class ShortlistPage {
   #drawBar() {
     if (this.#shortlist.status !== 'pending') {
       this.#bar.classList.remove('change');
-      this.#bar.replaceChildren(h('p', { role: 'status' }, shortlistVerdict(this.#shortlist)));
+      const verdict = h('p', { role: 'status', tabindex: -1 }, shortlistVerdict(this.#shortlist));
+      // The button that was used goes away. Without this the focus would start over at the top of the page.
+      const hadFocus = this.#bar.contains(document.activeElement);
+      this.#bar.replaceChildren(verdict);
+      if (hadFocus) verdict.focus();
       return;
     }
     if (this.#bar.querySelector('input')) return;

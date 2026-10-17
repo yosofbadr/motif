@@ -91,6 +91,22 @@ test('shortlists have an address, and the key comes off any of them', async () =
   expect(splitKey('#/shortlists')).toEqual({ hash: '#/shortlists', key: null });
 });
 
+describe('names', () => {
+  test('frameworks, engines and variants read as people write them', async () => {
+    const { frameworkName, engineName, variantTitle } = await load('text.js');
+    expect(['react', 'vue', 'svelte', 'html', 'solid'].map(frameworkName)).toEqual(['React', 'Vue', 'Svelte', 'HTML and CSS', 'Solid']);
+    expect(['three', 'css-keyframes', 'motion'].map(engineName)).toEqual(['Three.js', 'CSS keyframes', 'Motion']);
+    expect(['ts-tw', 'js-css', 'demo-tw', 'Default'].map(variantTitle)).toEqual(['TypeScript, Tailwind', 'JavaScript, CSS', 'demo-tw', 'Default']);
+  });
+
+  test('frameworks with the same name are one choice', async () => {
+    const { frameworkChoices } = await load('text.js');
+    const counts = [{ framework: 'react', count: 9 }, { framework: 'vanilla', count: 4 }, { framework: 'vue', count: 3 }, { framework: 'html', count: 1 }];
+    expect(frameworkChoices(counts)).toEqual([{ name: 'React', value: 'react' }, { name: 'HTML and CSS', value: 'html,vanilla' }, { name: 'Vue', value: 'vue' }]);
+    expect(frameworkChoices([])).toEqual([]);
+  });
+});
+
 describe('shortlists', () => {
   const shortlist = {
     status: 'pending', origin: 'proposal', agent: 'claude-code', decidedBy: null, note: null, pickedComponentId: null,

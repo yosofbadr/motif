@@ -71,8 +71,8 @@ export function apiRoutes(motif: Motif): Record<string, ApiRoute> {
   });
 
   return {
-    '/api/libraries': () => {
-      const { sources: counts, categories } = motif.categories({ excludeCategory: HIDDEN_CATEGORIES });
+    '/api/libraries': (query) => {
+      const { sources: counts, categories, frameworks } = motif.categories({ excludeCategory: HIDDEN_CATEGORIES, framework: list(query.get('framework')) });
       const count = new Map(counts.map((s) => [s.id, s.count]));
       return {
         sources: motif.listSources().map((s) => ({
@@ -89,6 +89,7 @@ export function apiRoutes(motif: Motif): Record<string, ApiRoute> {
           dye: s.dye,
         })),
         categories,
+        frameworks,
       };
     },
 
@@ -97,6 +98,7 @@ export function apiRoutes(motif: Motif): Record<string, ApiRoute> {
       const filters: SearchFilters = {
         library: list(query.get('library')),
         category: list(query.get('category')),
+        framework: list(query.get('framework')),
         excludeCategory: HIDDEN_CATEGORIES,
         favourites: query.get('favourites') === '1' || undefined,
         hasPreview: query.get('clips') === '1' || undefined,

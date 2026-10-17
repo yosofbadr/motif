@@ -10,13 +10,13 @@ function row({ label, count, mark, current, hint, onclick }) {
     count === undefined ? null : h('span', { class: 'nav-count' }, count.toLocaleString('en')));
 }
 
-/** Categories by size, of one library or of all of them together. */
+/** Categories by name, so that they keep their place when the counts change. Of one library, or of all together. */
 function categoryCounts(categories, library) {
   const counts = new Map();
   for (const { sourceId, category, count } of categories) {
     if (!library || sourceId === library) counts.set(category, (counts.get(category) ?? 0) + count);
   }
-  return [...counts].sort((a, b) => b[1] - a[1]);
+  return [...counts].sort(([a], [b]) => a.localeCompare(b));
 }
 
 /**
