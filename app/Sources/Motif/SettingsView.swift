@@ -6,6 +6,7 @@ enum SettingsKey {
     static let dataFolder = "dataFolder"
     static let tileWidth = "tileWidth"
     static let showsInspector = "showsInspector"
+    static let framework = "framework"
 }
 
 struct SettingsView: View {

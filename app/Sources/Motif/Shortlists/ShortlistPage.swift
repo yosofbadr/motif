@@ -142,7 +142,7 @@ private struct Candidate: View {
         VStack(alignment: .leading, spacing: 10) {
             Group {
                 if let url, !failed {
-                    LiveView(url: url, designWidth: StillRenderer.pageSize.width, onBlank: { isBlank = $0 }) { _ in failed = true }
+                    LiveView(url: url, designWidth: StillRenderer.pageSize.width, onBlank: { isBlank = $0 }, onError: { _ in failed = true })
                         .overlay {
                             if isBlank, let clip = item.preview {
                                 Color.clear.overlay { ClipView(url: URL(filePath: clip)).aspectRatio(16 / 9, contentMode: .fill) }

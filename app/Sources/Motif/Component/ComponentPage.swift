@@ -9,7 +9,6 @@ struct ComponentPage: View {
     @State private var detail: ComponentDetail?
     @State private var similar: [Component] = []
     @State private var variant: String?
-    @FocusState private var pageFocused: Bool
     @AppStorage(SettingsKey.showsInspector) private var showsInspector = true
 
     var body: some View {
@@ -21,23 +20,15 @@ struct ComponentPage: View {
                 Stage(component: component, entries: detail?.entries ?? [])
             }
         }
-        // The page takes the keyboard. Otherwise the first button does, and Return would press it.
-        .focusable()
-        .focusEffectDisabled()
-        .focused($pageFocused)
-        .defaultFocus($pageFocused, true)
-        .onAppear { pageFocused = true }
-        .onKeyPress(.escape) {
-            guard !model.path.isEmpty else { return .ignored }
-            model.path.removeLast()
-            return .handled
-        }
+        .ignoresSafeArea(.container, edges: model.isFocusMode ? .top : [])
+        .background(ComponentKeys { model.componentKey($0) })
         .navigationTitle(component.name)
         .navigationSubtitle(model.libraryName(component.sourceId))
-        .inspector(isPresented: $showsInspector) {
+        .inspector(isPresented: Binding { showsInspector && !model.isFocusMode } set: { if !model.isFocusMode { showsInspector = $0 } }) {
             Facts(component: component, detail: detail, similar: similar)
                 .inspectorColumnWidth(min: 230, ideal: 270, max: 380)
         }
+        .toolbarVisibility(model.isFocusMode ? .hidden : .automatic, for: .windowToolbar)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $model.showsCode) {

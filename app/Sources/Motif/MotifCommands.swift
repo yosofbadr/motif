@@ -27,6 +27,13 @@ struct MotifCommands: Commands {
             Button("Larger Previews") { resize(1.25) }.keyboardShortcut("+")
             Button("Smaller Previews") { resize(0.8) }.keyboardShortcut("-")
             Divider()
+            Group {
+                Button("All Components") { model.place = .all }.keyboardShortcut("1")
+                Button("Favourites") { model.place = .favourites }.keyboardShortcut("2")
+                Button("Shortlists") { model.place = .shortlists }.keyboardShortcut("3")
+            }
+            .disabled(model.phase != .ready)
+            Divider()
         }
         CommandMenu("Component") {
             let component = model.current
@@ -49,14 +56,14 @@ struct MotifCommands: Commands {
             .disabled(component == nil)
             Divider()
             Button(model.showsCode ? "Show Preview" : "Show Code") { model.showsCode.toggle() }
-                .keyboardShortcut("e").disabled(!isComponentOpen)
-            Button("Next Component") { model.step(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(!isComponentOpen)
-            Button("Previous Component") { model.step(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(!isComponentOpen)
+                .keyboardShortcut("e").disabled(!model.isComponentOpen)
+            // F works it. A menu shortcut without Command would also catch the F typed into a component’s own fields.
+            Button(model.isFocusMode ? "Leave Focus Mode" : "Focus Mode") { model.toggleFocusMode() }.disabled(!model.isComponentOpen)
+            Button("Next Component") { model.step(1) }.keyboardShortcut(.rightArrow, modifiers: [.command, .option]).disabled(!model.isComponentOpen)
+            Button("Previous Component") { model.step(-1) }.keyboardShortcut(.leftArrow, modifiers: [.command, .option]).disabled(!model.isComponentOpen)
             Button("Back") { model.path.removeLast() }.keyboardShortcut("[").disabled(model.path.isEmpty)
         }
     }
-
-    private var isComponentOpen: Bool { if case .component = model.path.last { true } else { false } }
 
     private func resize(_ factor: Double) {
         tileWidth = min(max(tileWidth * factor, TileWidth.range.lowerBound), TileWidth.range.upperBound)

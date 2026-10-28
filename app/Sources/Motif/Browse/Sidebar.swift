@@ -18,7 +18,7 @@ struct Sidebar: View {
 
             if !model.libraries.isEmpty {
                 Section("Libraries") {
-                    ForEach(model.libraries) { library in
+                    ForEach(model.shownLibraries) { library in
                         Label {
                             Text(model.libraryName(library.id))
                         } icon: {

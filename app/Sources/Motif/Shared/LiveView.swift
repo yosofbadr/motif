@@ -15,11 +15,14 @@ struct LiveView: NSViewRepresentable {
     var replay = 0
     /// Says whether the page is still empty a few seconds after it loads, and again when that changes.
     var onBlank: (@MainActor (Bool) -> Void)?
+    /// F or Escape, pressed in the page and not used by the component.
+    var onKey: (@MainActor (String) -> Void)?
+    /// Pass it by name. A trailing closure would go to the first of these three that is left out.
     var onError: (@MainActor (String) -> Void)?
 
     func makeNSView(context: Context) -> ScaledWebView {
         let view = ScaledWebView(frame: .zero, configuration: PageHost.configuration())
-        PageHost.relayErrors(from: view, to: context.coordinator)
+        PageHost.relayMessages(from: view, to: context.coordinator)
         view.navigationDelegate = context.coordinator
         view.underPageBackgroundColor = .clear
         view.setValue(false, forKey: "drawsBackground")
@@ -30,6 +33,7 @@ struct LiveView: NSViewRepresentable {
         context.coordinator.opensLinks = opensLinks
         context.coordinator.onError = onError
         context.coordinator.onBlank = onBlank
+        context.coordinator.onKey = onKey
         view.designWidth = designWidth
         if context.coordinator.shown != Shown(url: url, replay: replay) {
             context.coordinator.shown = Shown(url: url, replay: replay)
@@ -56,8 +60,9 @@ final class ScaledWebView: WKWebView {
         rescale()
     }
 
-    /// When the user last clicked or typed here. A page can also click its own links.
-    private(set) var lastInput = Date.distantPast
+    private var lastInput = Date.distantPast
+    /// Whether the user just clicked or typed here. A page can also click its own links and make up key presses.
+    var hadRecentInput: Bool { -lastInput.timeIntervalSinceNow < 1 }
 
     override func mouseUp(with event: NSEvent) {
         lastInput = .now
@@ -84,6 +89,7 @@ final class PageHost: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
 
     var onError: (@MainActor (String) -> Void)?
     var onBlank: (@MainActor (Bool) -> Void)?
+    var onKey: (@MainActor (String) -> Void)?
     var onNavigation: (@MainActor (WKNavigation?, Bool) -> Void)?
     var shown: LiveView.Shown?
     var opensLinks = false
@@ -97,13 +103,15 @@ final class PageHost: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         return configuration
     }
 
-    static func relayErrors(from view: WKWebView, to host: PageHost) {
+    static func relayMessages(from view: WKWebView, to host: PageHost) {
         let controller = view.configuration.userContentController
         controller.add(host, contentWorld: world, name: "error")
+        controller.add(host, contentWorld: world, name: "key")
         controller.addUserScript(WKUserScript(
             source: """
                 addEventListener("message", ({ data }) => {
                   if (data?.type === "motif:error") webkit.messageHandlers.error.postMessage(String(data.message));
+                  if (data?.type === "motif:key") webkit.messageHandlers.key.postMessage(String(data.key));
                 });
                 """,
             injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world
@@ -111,14 +119,18 @@ final class PageHost: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        if let text = message.body as? String { onError?(String(text.prefix(300))) }
+        guard let text = message.body as? String else { return }
+        if message.name == "error" {
+            onError?(String(text.prefix(300)))
+        } else if let view = message.webView as? ScaledWebView, view.hadRecentInput {
+            onKey?(text)
+        }
     }
 
     func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
         if action.navigationType == .linkActivated {
-            let isClicked = (view as? ScaledWebView).map { -$0.lastInput.timeIntervalSinceNow < 1 } ?? false
-            if opensLinks, isClicked, url.scheme == "https" { NSWorkspace.shared.open(url) }
+            if opensLinks, (view as? ScaledWebView)?.hadRecentInput == true, url.scheme == "https" { NSWorkspace.shared.open(url) }
             return .cancel
         }
         guard action.targetFrame?.isMainFrame == true else { return .allow }

@@ -4,18 +4,21 @@ public struct SearchQuery: Equatable, Sendable {
     public var text = ""
     public var library: String?
     public var category: String?
+    public var framework: String?
     public var favouritesOnly = false
 
-    public init(text: String = "", library: String? = nil, category: String? = nil, favouritesOnly: Bool = false) {
+    public init(text: String = "", library: String? = nil, category: String? = nil, framework: String? = nil, favouritesOnly: Bool = false) {
         self.text = text
         self.library = library
         self.category = category
+        self.framework = framework
         self.favouritesOnly = favouritesOnly
     }
 }
 
 extension Engine {
-    public func libraries() async throws -> LibraryIndex { try await get("api/libraries") }
+    /// Counts are for one framework when it is given.
+    public func libraries(framework: String? = nil) async throws -> LibraryIndex { try await get("api/libraries", ["framework": framework]) }
 
     public func catalog() async throws -> [CatalogEntry] { try await get("api/catalog", as: CatalogPage.self).entries }
 
@@ -23,7 +26,7 @@ extension Engine {
 
     public func search(_ query: SearchQuery, limit: Int, offset: Int = 0) async throws -> SearchPage {
         try await get("api/search", [
-            "q": query.text, "library": query.library, "category": query.category,
+            "q": query.text, "library": query.library, "category": query.category, "framework": query.framework,
             "favourites": query.favouritesOnly ? "1" : nil, "limit": String(limit), "offset": String(offset),
         ])
     }

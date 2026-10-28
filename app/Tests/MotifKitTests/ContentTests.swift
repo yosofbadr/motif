@@ -32,6 +32,13 @@ struct ContentTests {
         #expect(listing.text == "// card.tsx\nA\n\n// Card.css\nB")
     }
 
+    @Test func anOlderEngineSendsNoFrameworks() throws {
+        let old = try JSONDecoder().decode(LibraryIndex.self, from: Data(#"{"sources":[],"categories":[]}"#.utf8))
+        #expect(old.frameworks.isEmpty)
+        let new = try JSONDecoder().decode(LibraryIndex.self, from: Data(#"{"sources":[],"categories":[],"frameworks":[{"framework":"vue","count":3}]}"#.utf8))
+        #expect(new.frameworks == [FrameworkCount(framework: "vue", count: 3)])
+    }
+
     @Test func anUnknownDyeDoesNotFailTheResponse() throws {
         #expect(try JSONDecoder().decode([Dye].self, from: Data(#"["weld","mauve"]"#.utf8)) == [.weld, .indigo])
     }

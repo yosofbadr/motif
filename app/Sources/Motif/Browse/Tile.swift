@@ -25,6 +25,9 @@ struct Tile: View {
                     HStack(spacing: 5) {
                         Swatch(component.sourceId, dye: model.dye(for: component.sourceId), size: 10)
                         Text(model.libraryName(component.sourceId)).lineLimit(1)
+                        if model.mixesFrameworks {
+                            Text(component.framework.frameworkName).lineLimit(1).foregroundStyle(.tertiary).layoutPriority(1)
+                        }
                     }
                     .font(.callout)
                     .foregroundStyle(.secondary)

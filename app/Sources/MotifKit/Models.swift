@@ -96,9 +96,24 @@ public struct CategoryCount: Codable, Hashable, Sendable {
     public let count: Int
 }
 
+public struct FrameworkCount: Codable, Hashable, Sendable {
+    public let framework: String
+    public let count: Int
+}
+
 public struct LibraryIndex: Codable, Sendable {
     public let sources: [Library]
     public let categories: [CategoryCount]
+    /// Every framework in the index, largest first, whichever one the counts above are for.
+    public let frameworks: [FrameworkCount]
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        sources = try c.decode([Library].self, forKey: .sources)
+        categories = try c.decode([CategoryCount].self, forKey: .categories)
+        // An engine older than the app does not send this. The app then offers no framework filter.
+        frameworks = try c.decodeIfPresent([FrameworkCount].self, forKey: .frameworks) ?? []
+    }
 }
 
 /// Everything the component page shows apart from its code.
