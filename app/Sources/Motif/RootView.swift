@@ -4,6 +4,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var connection = 0
+    @State private var columns = NavigationSplitViewVisibility.automatic
 
     var body: some View {
         @Bindable var model = model
@@ -14,11 +15,11 @@ struct RootView: View {
             case .notInstalled, .failed:
                 SetupView { connection += 1 }
             case .ready:
-                NavigationSplitView {
+                NavigationSplitView(columnVisibility: visibleColumns) {
                     Sidebar()
                         .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
                 } detail: {
-                    NavigationStack(path: $model.path) {
+                    NavigationStack(path: path(in: model.place)) {
                         landing.navigationDestination(for: Route.self, destination: page)
                     }
                     // A new place is a new stack. Reusing it drops a path set in the same update, as deep links do.
@@ -37,6 +38,16 @@ struct RootView: View {
             Task { await model.addLibrary(folder.path, named: folder.lastPathComponent) }
             return true
         }
+    }
+
+    /// A stack with a page open empties its path as it goes away. By then the path belongs to the next stack, so that write is dropped.
+    private func path(in place: Place?) -> Binding<[Route]> {
+        Binding { model.path } set: { if model.place == place { model.path = $0 } }
+    }
+
+    /// Focus mode hides the sidebar without forgetting whether it was open.
+    private var visibleColumns: Binding<NavigationSplitViewVisibility> {
+        Binding { model.isFocusMode ? .detailOnly : columns } set: { if !model.isFocusMode { columns = $0 } }
     }
 
     @ViewBuilder private var landing: some View {

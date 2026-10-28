@@ -51,7 +51,10 @@ struct BrowseView: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: columns), spacing: spacing) {
                         ForEach(model.browser.results) { component in
                             Tile(component: component, isSelected: component.id == model.browser.selection)
-                                .onTapGesture { model.open(component) }
+                                .onTapGesture {
+                                    model.browser.selection = nil
+                                    model.open(component)
+                                }
                                 .accessibilityAction { model.open(component) }
                                 .onAppear { model.browser.loadMore(after: component) }
                         }
@@ -71,6 +74,13 @@ struct BrowseView: View {
                     default: columns
                     }
                     model.browser.moveSelection(by: offset)
+                    return .handled
+                }
+                // Typing with the grid in front starts a search, as it does in Finder.
+                .onKeyPress(characters: .alphanumerics, phases: .down) { press in
+                    guard press.modifiers.isDisjoint(with: [.command, .option, .control]) else { return .ignored }
+                    model.browser.query.text = press.characters
+                    searchFocused = true
                     return .handled
                 }
                 .onKeyPress(keys: [.return, .space]) { _ in
@@ -109,22 +119,24 @@ struct BrowseView: View {
         let browser = model.browser
         guard !browser.results.isEmpty else { return "" }
         let count = browser.total.formatted() + (browser.totalIsLowerBound ? "+" : "")
-        return browser.total == 1 ? "1 component" : "\(count) components"
+        let kind = model.framework.map { $0.frameworkName + " " } ?? ""
+        return browser.total == 1 ? "1 \(kind)component" : "\(count) \(kind)components"
     }
 
     /// The sidebar sets a library or a category; this narrows by the other one.
     @ViewBuilder private var filter: some View {
         @Bindable var browser = model.browser
-        let isOn = switch model.place {
+        let narrows = switch model.place {
         case .library: browser.query.category != nil
         case .category: browser.query.library != nil
         default: browser.query.category != nil || browser.query.library != nil
         }
+        let isOn = narrows || model.framework != nil
         Menu {
             if case .library = model.place {} else {
                 Picker("Library", selection: $browser.query.library) {
                     Text("Every library").tag(String?.none)
-                    ForEach(model.libraries) { Text(model.libraryName($0.id)).tag(Optional($0.id)) }
+                    ForEach(model.shownLibraries) { Text(model.libraryName($0.id)).tag(Optional($0.id)) }
                 }
                 .pickerStyle(.inline)
             }
@@ -135,10 +147,18 @@ struct BrowseView: View {
                 }
                 .pickerStyle(.inline)
             }
+            if model.frameworks.count > 1 {
+                @Bindable var model = model
+                Picker("Framework", selection: $model.framework) {
+                    Text("Every framework").tag(String?.none)
+                    ForEach(model.frameworks, id: \.framework) { Text($0.framework.frameworkName).tag(Optional($0.framework)) }
+                }
+                .pickerStyle(.inline)
+            }
         } label: {
             Label("Filter", systemImage: isOn ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
         }
-        .help("Filter by library or category")
+        .help(model.frameworks.count > 1 ? "Filter by library, category or framework" : "Filter by library or category")
     }
 
     private var filterCategories: [String] {
@@ -169,17 +189,25 @@ private struct EmptyResults: View {
             } actions: {
                 Button("Add Library…") { model.isAddingLibrary = true }.buttonStyle(.borderedProminent)
             }
-        } else if query.favouritesOnly, query.text.isEmpty {
+        } else if query.favouritesOnly, query.text.isEmpty, model.framework == nil {
             ContentUnavailableView("No favourites yet", systemImage: "star", description: Text("Star a component with ⇧⌘F. Agents prefer your favourites when options are equally good."))
         } else {
             ContentUnavailableView {
-                Label("Nothing matches “\(query.text)”", systemImage: "magnifyingglass")
+                Label(title(for: query.text), systemImage: "magnifyingglass")
             } description: {
-                Text("Describe what it does, such as “typing effect”, or remove a filter.")
+                Text(query.text.isEmpty ? "A filter is hiding everything." : "Describe what it does, such as “typing effect”, or remove a filter.")
             } actions: {
+                if model.framework != nil { Button("Show Every Framework") { model.framework = nil } }
                 if model.place != .all { Button("Search Every Library") { model.place = .all } }
             }
         }
+    }
+}
+
+private extension EmptyResults {
+    func title(for text: String) -> String {
+        if !text.isEmpty { return "Nothing matches “\(text)”" }
+        return model.framework.map { "No \($0.frameworkName) components here" } ?? "No components here"
     }
 }
 

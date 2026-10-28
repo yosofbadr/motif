@@ -22,12 +22,12 @@ struct Stage: View {
         ZStack {
             Rectangle().fill(isDark ? Color(white: 10 / 255) : .white)
             if !component.renderable {
-                unavailable("This component can’t run on its own", detail: "It needs its own project or framework. Its code is under Code.")
+                unavailable("This component can’t run on its own", detail: cannotRun)
             } else if let failure {
                 unavailable("This component didn’t start", detail: failure)
             } else if let url {
                 GeometryReader { proxy in
-                    LiveView(url: url, designWidth: width.points, opensLinks: true, replay: replay, onBlank: { isBlank = $0 }) { failure = $0 }
+                    LiveView(url: url, designWidth: width.points, opensLinks: true, replay: replay, onBlank: { isBlank = $0 }, onKey: { _ = model.componentKey($0) }, onError: { failure = $0 })
                         .frame(width: min(width.points ?? .infinity, proxy.size.width))
                         .overlay {
                             if let points = width.points, points < proxy.size.width {
@@ -41,13 +41,20 @@ struct Stage: View {
         }
         .environment(\.colorScheme, isDark ? .dark : .light)
         .overlay(alignment: .bottom) {
-            if component.renderable { controls }
+            if component.renderable, !model.isFocusMode { controls }
         }
         .task(id: Conditions(entry: entry, isDark: isDark)) {
             failure = nil
             isBlank = false
             do { url = try await model.engine.renderURL(component.id, entry: entry, dark: isDark) } catch { failure = error.localizedDescription }
         }
+    }
+
+    /// Motif runs React. Anything else is shown as code.
+    private var cannotRun: String {
+        component.framework == "react"
+            ? "It needs its own project. Its code is under Code."
+            : "Motif runs React components, and this one is \(component.framework.frameworkName). Its code is under Code."
     }
 
     /// Lies over an empty page and lets the pointer through, in case a hover is what starts it.
@@ -97,6 +104,8 @@ struct Stage: View {
             }
             .keyboardShortcut("r")
             .help("Run it again from the start (⌘R)")
+            Button { model.toggleFocusMode() } label: { Label("Focus mode", systemImage: "arrow.up.left.and.arrow.down.right") }
+                .help("Hide everything around the component (F)")
         }
         .labelsHidden()
         .labelStyle(.iconOnly)

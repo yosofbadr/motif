@@ -24,7 +24,7 @@ struct CodePane: View {
                     Spacer()
                     if variants.count > 1 {
                         Picker("Variant", selection: $variant) {
-                            ForEach(variants, id: \.name) { Text($0.label).tag(Optional($0.name)) }
+                            ForEach(variants, id: \.name) { Text($0.label.variantTitle).tag(Optional($0.name)) }
                         }
                         .fixedSize()
                     }

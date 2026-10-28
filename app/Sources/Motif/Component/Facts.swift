@@ -140,7 +140,14 @@ private struct SimilarRow: View {
                     .clipShape(.rect(cornerRadius: 5))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(component.name).lineLimit(1)
-                    Text(model.libraryName(component.sourceId)).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                    HStack(spacing: 5) {
+                        Text(model.libraryName(component.sourceId)).lineLimit(1)
+                        if model.mixesFrameworks {
+                            Text(component.framework.frameworkName).lineLimit(1).foregroundStyle(.tertiary).layoutPriority(1)
+                        }
+                    }
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -160,6 +167,13 @@ extension String {
         case "vanilla", "html": "HTML and CSS"
         default: categoryTitle
         }
+    }
+
+    /// "ts-tw" as "TypeScript, Tailwind". Any other label is a copy's own name and stays as it is.
+    var variantTitle: String {
+        let words = ["ts": "TypeScript", "js": "JavaScript", "tw": "Tailwind", "css": "CSS"]
+        let parts = split(separator: "-").map { words[String($0)] }
+        return parts.contains(nil) ? self : parts.compactMap(\.self).joined(separator: ", ")
     }
 
     var engineName: String {

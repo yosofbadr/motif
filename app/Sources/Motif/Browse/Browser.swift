@@ -13,8 +13,19 @@ final class Browser {
             guard query != oldValue else { return }
             let isNewText = query.text != oldValue.text
             // New words mean new results, so Return should go to the best match.
-            if isNewText { selection = nil }
+            if isNewText {
+                selection = nil
+                lastOpened = nil
+            }
             search(debounced: isNewText)
+        }
+    }
+    /// The one framework to show, whichever place the sidebar is on. Nil shows them all.
+    var framework: String? {
+        didSet {
+            guard framework != oldValue else { return }
+            selection = nil
+            search(debounced: false)
         }
     }
     private(set) var results: [Component] = []
@@ -22,7 +33,10 @@ final class Browser {
     private(set) var totalIsLowerBound = false
     private(set) var isLoading = true
     private(set) var error: EngineError?
+    /// The tile the keyboard is on. A click opens a component without selecting it.
     var selection: Component.ID?
+    /// Where the arrow keys start when nothing is selected.
+    @ObservationIgnored var lastOpened: Component.ID?
     /// Stars changed in this session, so rows stay right without a new search.
     var favourites: [Component.ID: Bool] = [:]
 
@@ -44,6 +58,12 @@ final class Browser {
 
     func reload() { search(debounced: false) }
 
+    private var request: SearchQuery {
+        var request = query
+        request.framework = framework
+        return request
+    }
+
     private func search(debounced: Bool) {
         task?.cancel()
         isLoading = true
@@ -51,7 +71,7 @@ final class Browser {
             if debounced { try? await Task.sleep(for: .milliseconds(40)) }
             guard !Task.isCancelled, let engine else { return }
             do {
-                let page = try await engine.search(query, limit: Self.pageSize)
+                let page = try await engine.search(request, limit: Self.pageSize)
                 try Task.checkCancellation()
                 results = page.results
                 total = page.total
@@ -73,7 +93,7 @@ final class Browser {
         isLoading = true
         task = Task {
             defer { if !Task.isCancelled { isLoading = false } }
-            guard let page = try? await engine?.search(query, limit: Self.pageSize, offset: results.count), !Task.isCancelled else { return }
+            guard let page = try? await engine?.search(request, limit: Self.pageSize, offset: results.count), !Task.isCancelled else { return }
             // The index may have changed between pages, so drop anything already shown.
             let known = Set(results.map(\.id))
             let fresh = page.results.filter { !known.contains($0.id) }
@@ -94,7 +114,7 @@ final class Browser {
 
     func moveSelection(by offset: Int) {
         guard let selected else {
-            selection = results.first?.id
+            selection = (results.first { $0.id == lastOpened } ?? results.first)?.id
             return
         }
         if let next = neighbour(of: selected.id, offset) { selection = next.id }

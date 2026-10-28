@@ -33,6 +33,8 @@ final class AppModel {
     private(set) var phase = Phase.starting
     private(set) var libraries: [Library] = []
     private(set) var categories: [CategoryCount] = []
+    /// Every framework in the index, largest first.
+    private(set) var frameworks: [FrameworkCount] = []
     private(set) var shortlists: [Shortlist] = []
     private(set) var catalog: [CatalogEntry] = []
     private(set) var job: Job?
@@ -48,15 +50,29 @@ final class AppModel {
             browser.show(place ?? .all)
         }
     }
-    var path: [Route] = []
+    var path: [Route] = [] {
+        didSet { if !isComponentOpen { isFocusMode = false } }
+    }
+    /// The one framework the grid and the sidebar counts show. Nil shows them all. Kept between launches.
+    var framework = UserDefaults.standard.string(forKey: SettingsKey.framework) {
+        didSet {
+            guard framework != oldValue else { return }
+            UserDefaults.standard.set(framework, forKey: SettingsKey.framework)
+            browser.framework = framework
+            Task { await attempt { try await loadIndex() } }
+        }
+    }
     var isAddingLibrary = false
     /// Asks the search field to take the keyboard. The grid clears it.
     var isSearching = false
     var showsCode = false
+    /// The open component fills the window and everything around it is hidden.
+    private(set) var isFocusMode = false
 
     init() {
         engine = Self.configuredEngine()
         browser.engine = engine
+        browser.framework = framework
         stills.engine = engine
     }
 
@@ -103,13 +119,12 @@ final class AppModel {
     }
 
     private func reload() async throws {
-        async let index = engine.libraries()
+        async let index = engine.libraries(framework: framework)
         async let lists = engine.shortlists()
         async let popular = engine.catalog()
         let (newIndex, newLists, newCatalog) = try await (index, lists, popular)
         let libraryChanged = newIndex.sources != libraries
-        libraries = newIndex.sources
-        categories = newIndex.categories
+        show(newIndex)
         shortlists = newLists
         catalog = newCatalog
         NSApp.dockTile.badgeLabel = waiting.isEmpty ? nil : String(waiting.count)
@@ -118,6 +133,29 @@ final class AppModel {
             browser.reload()
         }
     }
+
+    /// The sidebar counts again, after the framework changed.
+    private func loadIndex() async throws {
+        let asked = framework
+        let index = try await engine.libraries(framework: asked)
+        if asked == framework { show(index) }
+    }
+
+    private func show(_ index: LibraryIndex) {
+        libraries = index.sources
+        categories = index.categories
+        frameworks = index.frameworks
+        // The last library in that framework was removed.
+        if let framework, !frameworks.contains(where: { $0.framework == framework }) { self.framework = nil }
+    }
+
+    /// The libraries to list: all of them, or with a framework chosen, the ones that have it.
+    var shownLibraries: [Library] {
+        framework == nil ? libraries : libraries.filter { $0.count > 0 || place == .library($0.id) }
+    }
+
+    /// Tiles name their framework while the grid mixes more than one.
+    var mixesFrameworks: Bool { framework == nil && frameworks.count > 1 }
 
     // MARK: Lookups
 
@@ -147,6 +185,8 @@ final class AppModel {
     func open(_ link: DeepLink) async {
         switch link {
         case .component(let id):
+            // The component is not part of a shortlist, so the sidebar should not say it is.
+            if place == .shortlists { place = .all }
             path = []
             await push(id)
         case .search(let text, let library):
@@ -167,7 +207,8 @@ final class AppModel {
     }
 
     func open(_ component: Component) {
-        browser.selection = component.id
+        if browser.selection != component.id { browser.selection = nil }
+        browser.lastOpened = component.id
         path.append(.component(component))
     }
 
@@ -179,8 +220,28 @@ final class AppModel {
     /// Step to the next or previous result without going back to the grid.
     func step(_ offset: Int) {
         guard case .component(let component) = path.last, let next = browser.neighbour(of: component.id, offset) else { return }
-        browser.selection = next.id
+        if browser.selection != nil { browser.selection = next.id }
+        browser.lastOpened = next.id
         path[path.count - 1] = .component(next)
+    }
+
+    var isComponentOpen: Bool { if case .component = path.last { true } else { false } }
+
+    func toggleFocusMode() {
+        guard isComponentOpen else { return }
+        isFocusMode.toggle()
+        if isFocusMode { notify("Press F or Esc to leave focus mode") } else { dismissNotice() }
+    }
+
+    /// F enters and leaves focus mode. Escape leaves it, or else the component. Returns whether the key was used.
+    func componentKey(_ key: String) -> Bool {
+        guard isComponentOpen else { return false }
+        switch key {
+        case "f", "F": toggleFocusMode()
+        case "Escape": if isFocusMode { toggleFocusMode() } else { path.removeLast() }
+        default: return false
+        }
+        return true
     }
 
     // MARK: Component actions
