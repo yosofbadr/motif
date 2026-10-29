@@ -10,9 +10,9 @@ import {
   launchCommand,
   useNavigation,
 } from "@raycast/api";
-import { useCachedState } from "@raycast/utils";
-import { EmptyState } from "./components/EmptyState";
-import { motif, useMotif } from "./lib/cli";
+import { useCachedState, useForm } from "@raycast/utils";
+import { EmptyState, RetryAction } from "./components/EmptyState";
+import { errorText, motif, useMotif } from "./lib/cli";
 import { catalogLicence, licenceStanding } from "./lib/licence";
 import { dyeFor } from "./lib/pattern";
 import { plain } from "./lib/prompt";
@@ -29,6 +29,11 @@ const DOWNLOAD_NOTE =
 export default function AddLibrary() {
   const { data, isLoading, error, revalidate } = useMotif<CatalogEntry[]>(["catalog"]);
   const directory = useMotif<DirectoryLibrary[]>(["catalog", "--directory"]);
+  // A library can be in both lists, and an added one changes in both.
+  const refresh = () => {
+    revalidate();
+    directory.revalidate();
+  };
   const [showingDetail, setShowingDetail] = useCachedState("catalog-detail", true);
   const entries = error ? [] : (data ?? []);
   const available = entries.filter((entry) => !entry.installed);
@@ -41,7 +46,7 @@ export default function AddLibrary() {
         title="Add from URL or Path"
         icon={Icon.Link}
         shortcut={Keyboard.Shortcut.Common.New}
-        target={<AddFromUrl onAdded={revalidate} />}
+        target={<AddFromUrl onAdded={refresh} />}
       />
       <Action
         title={showingDetail ? "Hide Details" : "Show Details"}
@@ -52,18 +57,12 @@ export default function AddLibrary() {
     </ActionPanel.Section>
   );
   const row = (entry: CatalogEntry) => (
-    <LibraryRow
-      key={entry.id}
-      entry={entry}
-      compact={showingDetail}
-      onChange={revalidate}
-      commonActions={commonActions}
-    />
+    <LibraryRow key={entry.id} entry={entry} compact={showingDetail} onChange={refresh} commonActions={commonActions} />
   );
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || directory.isLoading}
       isShowingDetail={showingDetail && entries.length > 0}
       searchBarPlaceholder="Filter by name, framework or licence"
     >
@@ -71,12 +70,12 @@ export default function AddLibrary() {
         <EmptyState
           as={List.EmptyView}
           error={error}
-          onRetry={revalidate}
+          onRetry={refresh}
           icon={Icon.Box}
           title="The Catalog Is Empty"
           description="You can still add any repository, registry or folder."
         >
-          <Action.Push title="Add from URL or Path" icon={Icon.Link} target={<AddFromUrl onAdded={revalidate} />} />
+          <Action.Push title="Add from URL or Path" icon={Icon.Link} target={<AddFromUrl onAdded={refresh} />} />
         </EmptyState>
       )}
       <List.Section title="Not Added" subtitle={String(available.length)}>
@@ -91,10 +90,24 @@ export default function AddLibrary() {
             key={library.name}
             library={library}
             compact={showingDetail}
-            onChange={directory.revalidate}
+            onChange={refresh}
             commonActions={commonActions}
           />
         ))}
+        {directory.error && entries.length > 0 && (
+          <List.Item
+            title="Could Not Load the Directory"
+            subtitle={showingDetail ? undefined : errorText(directory.error)}
+            icon={Icon.Warning}
+            detail={<List.Item.Detail markdown={errorText(directory.error)} />}
+            actions={
+              <ActionPanel>
+                <RetryAction onRetry={directory.revalidate} />
+                {commonActions}
+              </ActionPanel>
+            }
+          />
+        )}
       </List.Section>
       {entries.length > 0 && (
         <List.Section title="Other">
@@ -292,26 +305,24 @@ function LibraryDetail({ entry }: { entry: CatalogEntry }) {
 
 function AddFromUrl({ onAdded }: { onAdded: () => void }) {
   const { pop } = useNavigation();
+  const { handleSubmit, itemProps } = useForm<{ source: string }>({
+    onSubmit: ({ source }) => {
+      pop();
+      return addLibrary(source.trim(), source.trim(), onAdded);
+    },
+    validation: { source: (value) => (value?.trim() ? undefined : "Enter a repository, URL or folder") },
+  });
   return (
     <Form
       navigationTitle="Add Library from URL or Path"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Add Library"
-            icon={Icon.Plus}
-            onSubmit={async ({ source }: { source: string }) => {
-              const input = source.trim();
-              if (!input) return;
-              pop();
-              await addLibrary(input, input, onAdded);
-            }}
-          />
+          <Action.SubmitForm title="Add Library" icon={Icon.Plus} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="source"
+        {...itemProps.source}
         title="Source"
         placeholder="owner/repo, a git URL, a registry.json URL or a local folder"
         autoFocus

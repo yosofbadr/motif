@@ -1,9 +1,11 @@
-import { ActionPanel, Color, Grid, Icon, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Grid, Icon, LaunchType, launchCommand, useNavigation } from "@raycast/api";
 import { useState } from "react";
-import { useCategories, useMotif } from "../lib/cli";
+import { MotifError, motif, useCategories, useMotif } from "../lib/cli";
+import { frameworkName, mixesFrameworks } from "../lib/frameworks";
 import { dyeFor } from "../lib/pattern";
 import { authorOf, statusTag, titleOf } from "../lib/shortlists";
 import { licenceAccessory, tile } from "../lib/tile";
+import { withToast } from "../lib/toast";
 import { Shortlist, cardFromItem, sourceIdOf } from "../lib/types";
 import { ComponentActions } from "./ComponentActions";
 import { EmptyState } from "./EmptyState";
@@ -20,40 +22,50 @@ interface Props {
 export function ShortlistView({ id, loaded, onChange }: Props) {
   const { pop } = useNavigation();
   const [selected, setSelected] = useState<string | null>(null);
-  const [decided, setDecided] = useState<Shortlist>();
-  const fetched = useMotif<Shortlist>(["shortlist", "show", String(id)], { execute: !loaded });
-  const shortlist = decided ?? fetched.data ?? loaded;
+  // A decision or a refresh replaces what the view opened with. The hook may hold an older answer from its cache.
+  const [latest, setLatest] = useState(loaded);
+  const show = ["shortlist", "show", String(id)];
+  const fetched = useMotif<Shortlist>(show, { execute: !loaded });
+  const shortlist = latest ?? (fetched.error ? undefined : fetched.data);
 
   // Only the pattern needs a dye, so libraries are read only when an option has no picture.
   const needsPattern = shortlist?.items.some((item) => item.available && !item.poster) ?? false;
   const libraries = useCategories({ execute: needsPattern }).data?.sources;
 
   const onDecided = (next: Shortlist) => {
-    setDecided(next);
+    setLatest(next);
     onChange?.();
   };
-  const refresh = () => {
-    setDecided(undefined);
-    fetched.revalidate();
-  };
+  const refresh = () =>
+    withToast("Refreshing", "Could not refresh", async () => {
+      setLatest(await motif<Shortlist>(show));
+    });
 
-  if (!shortlist || fetched.error) {
+  if (!shortlist) {
+    const unknown = fetched.error instanceof MotifError && fetched.error.code === "NOT_FOUND";
     return (
       <Grid isLoading={fetched.isLoading} navigationTitle={`Shortlist #${id}`}>
         {!fetched.isLoading && (
           <EmptyState
             as={Grid.EmptyView}
-            error={fetched.error}
-            onRetry={refresh}
+            error={unknown ? undefined : fetched.error}
+            onRetry={fetched.revalidate}
             title={`No Shortlist #${id}`}
-            description="Open Shortlists to see the ones you have."
-          />
+            description="It may have been deleted. Press Enter to see the ones you have."
+          >
+            <Action
+              title="Show All Shortlists"
+              icon={Icon.List}
+              onAction={() => launchCommand({ name: "shortlists", type: LaunchType.UserInitiated })}
+            />
+          </EmptyState>
         )}
       </Grid>
     );
   }
 
   const current = shortlist.items.find((item) => item.componentId === selected) ?? shortlist.items[0];
+  const isMixed = mixesFrameworks(shortlist.items);
 
   return (
     <Grid
@@ -81,7 +93,9 @@ export function ShortlistView({ id, loaded, onChange }: Props) {
               id={card.id}
               content={tile(card, dye, card.id === selected)}
               title={`${item.position}. ${item.name}`}
-              subtitle={item.reason ?? item.library}
+              subtitle={[isMixed && frameworkName(item.framework), item.reason ?? item.library]
+                .filter(Boolean)
+                .join(" · ")}
               keywords={[item.library, card.id]}
               quickLook={item.preview ? { path: item.preview, name: item.name } : undefined}
               accessory={isPicked ? pickedAccessory(shortlist) : licenceAccessory(card)}

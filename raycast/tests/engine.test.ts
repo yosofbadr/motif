@@ -39,6 +39,7 @@ describe("findEngine", () => {
     write("engine.json", JSON.stringify({ node: process.execPath, bin: nodeScript("bin.js") }));
     const search = findEngine({ configured: path.join(home, "gone"), home, memory: memory(), locate: nowhere });
     await expect(search).rejects.toThrow(EngineNotFoundError);
+    await expect(search).rejects.toMatchObject({ misconfigured: true });
   });
 
   it("runs engine.json's script with its Node, without asking the shell", async () => {
@@ -81,5 +82,6 @@ describe("findEngine", () => {
   it("looks again when the remembered command is gone, and says so when there is none", async () => {
     const search = findEngine({ home, memory: memory("/gone/motif"), locate: nowhere });
     await expect(search).rejects.toThrow("Cannot find the motif command.");
+    await expect(search).rejects.toMatchObject({ misconfigured: false });
   });
 });

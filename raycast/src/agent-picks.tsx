@@ -4,10 +4,7 @@ import { EmptyState } from "./components/EmptyState";
 import { ShortlistSection } from "./components/ShortlistActions";
 import { ShortlistView } from "./components/ShortlistView";
 import { useMotif } from "./lib/cli";
-import { imageMarkdown } from "./lib/images";
-import { licenceSummary } from "./lib/licence";
-import { plain } from "./lib/prompt";
-import { LIST_AGENT_PICKS, authorOf, pickedItem, statusTag, titleOf } from "./lib/shortlists";
+import { LIST_AGENT_PICKS, pickMarkdown, pickedItem, statusTag, titleOf } from "./lib/shortlists";
 import { Shortlist, cardFromItem } from "./lib/types";
 
 export default function AgentPicks() {
@@ -71,25 +68,4 @@ function Row({ pick, onChange }: { pick: Shortlist; onChange: () => void }) {
       }
     />
   );
-}
-
-function pickMarkdown(pick: Shortlist): string {
-  const choice = pickedItem(pick);
-  const others = pick.items.filter((item) => item !== choice);
-  return [
-    choice && imageMarkdown(choice.preview ?? choice.poster, { width: 360, height: 200 }),
-    choice && `### ${plain(choice.name)}, ${choice.library}`,
-    pick.task && `**Task:** ${pick.task}`,
-    choice?.reason && `**Why:** ${choice.reason}`,
-    pick.decidedBy === "user"
-      ? `**You changed this pick.**${pick.note ? ` Your note: ${pick.note}` : ""}`
-      : `Chosen by ${authorOf(pick)}.`,
-    choice && `${licenceSummary(choice)}.`,
-    others.length > 0 && "**Alternatives it passed over**",
-    others
-      .map((item) => `${item.position}. ${item.name} (${item.library})${item.reason ? `: ${item.reason}` : ""}`)
-      .join("\n"),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
 }

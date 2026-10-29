@@ -7,6 +7,7 @@ interface ComponentSummary {
   /** The library's display name. Its source id is the first segment of the component's id. */
   library: string;
   description: string | null;
+  framework: string;
   license: string | null;
   licenseRestricted: boolean;
   engines: string[];
@@ -48,6 +49,8 @@ export interface SearchResponse {
 export interface CategoryCounts {
   sources: { id: string; name: string; count: number; dye?: string | null }[];
   categories: { sourceId: string; category: string; count: number }[];
+  /** Largest first. Missing from engines that predate it. */
+  frameworks?: { framework: string; count: number }[];
 }
 
 export interface ShortlistItem extends ComponentSummary {
@@ -128,7 +131,7 @@ export interface AddResult {
 /** `motif source`. */
 export interface SourceResponse {
   licenseGuidance: string;
-  files: { label: string; content?: string; truncated?: boolean }[];
+  files: { label: string; content?: string | null; truncated?: boolean }[];
 }
 
 export const cardFromResult = (result: SearchResult): Card => ({ ...result, available: true });

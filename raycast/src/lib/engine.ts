@@ -18,6 +18,14 @@ export interface Engine {
 /** Thrown when there is no motif to run. Views show setup help for it. */
 export class EngineNotFoundError extends Error {
   override name = "EngineNotFoundError";
+
+  constructor(
+    message: string,
+    /** The Motif Command preference is wrong, so the fix is there and not in the install guide. */
+    readonly misconfigured = false,
+  ) {
+    super(message);
+  }
 }
 
 export interface EngineSearch {
@@ -43,7 +51,7 @@ export async function findEngine({ configured, home, memory, locate = locateComm
     // A wrong preference is reported, not skipped: silently running another motif would hide the mistake.
     const command = expandHome(configured);
     if (!isExecutable(command) && !isNodeScript(command)) {
-      throw new EngineNotFoundError(`The Motif Command in the extension's preferences does not exist: ${command}`);
+      throw new EngineNotFoundError(`Motif Command in the extension's preferences is not a command: ${command}`, true);
     }
     return engineFor(command);
   }
