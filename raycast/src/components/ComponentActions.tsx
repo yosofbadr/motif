@@ -1,9 +1,9 @@
-import { Action, ActionPanel, Clipboard, Icon, Keyboard, closeMainWindow } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Icon, Keyboard, closeMainWindow, showHUD } from "@raycast/api";
 import { ReactNode } from "react";
 import { motif } from "../lib/cli";
 import { licenceSummary } from "../lib/licence";
 import { openMotif, useMotifApp } from "../lib/motif-app";
-import { agentPrompt, sourceFiles, sourceText } from "../lib/prompt";
+import { agentPrompt, isCutShort, sourceFiles, sourceText } from "../lib/prompt";
 import { withToast } from "../lib/toast";
 import type { Card, SourceResponse } from "../lib/types";
 import { ComponentDetail } from "./ComponentDetail";
@@ -28,7 +28,11 @@ interface Props {
 /** The actions every component has, in the same order in every view. */
 export function ComponentActions({ card, within, quickLook = false, source, onChange, before, children }: Props) {
   const inApp = useMotifApp();
-  const readSource = async () => source ?? motif<SourceResponse>(["source", card.id]);
+  const readSource = async () => {
+    const read = source ?? (await motif<SourceResponse>(["source", card.id]));
+    if (sourceFiles(read).length === 0) throw new Error("None of its files can be read as text.");
+    return read;
+  };
 
   return (
     <ActionPanel title={card.name}>
@@ -63,22 +67,22 @@ export function ComponentActions({ card, within, quickLook = false, source, onCh
               onAction={() => setFavourite(card, !card.favourite, onChange)}
             />
           </ActionPanel.Section>
-          <ActionPanel.Section title="Source Code">
+          <ActionPanel.Section title="Source">
             <Action
-              title="Copy Source Code"
+              title="Copy Source"
               icon={Icon.CopyClipboard}
               shortcut={Keyboard.Shortcut.Common.Copy}
               onAction={() => copySource(card, readSource)}
             />
             <Action
-              title="Paste Source Code"
+              title="Paste Source"
               icon={Icon.Clipboard}
               shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
               onAction={() => pasteSource(card, readSource)}
             />
             {within !== "source" && (
               <Action.Push
-                title="View Source Code"
+                title="View Source"
                 icon={Icon.Code}
                 // The rule's list is out of date: in @raycast/api, Duplicate is ⌘D.
                 // eslint-disable-next-line @raycast/prefer-common-shortcut
@@ -105,27 +109,27 @@ export function ComponentActions({ card, within, quickLook = false, source, onCh
       )}
       <ActionPanel.Section title="Links">
         {card.demoUrl && (
-          <Action.OpenInBrowser title="Open Demo" url={card.demoUrl} shortcut={{ modifiers: ["cmd"], key: "d" }} />
+          <Action.OpenInBrowser title="Open Demo Page" url={card.demoUrl} shortcut={Keyboard.Shortcut.Common.Open} />
         )}
         {card.upstreamUrl && (
           <>
             <Action.OpenInBrowser
-              title="Open Upstream"
+              title="Open Source on the Web"
               icon={Icon.CodeBlock}
               url={card.upstreamUrl}
-              shortcut={Keyboard.Shortcut.Common.Open}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
             />
             <Action.CopyToClipboard
-              title="Copy Upstream Link"
+              title="Copy Source Link"
               icon={Icon.Link}
               content={card.upstreamUrl}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+              shortcut={{ modifiers: ["cmd", "opt"], key: "l" }}
             />
             <Action.CopyToClipboard
               title="Copy Markdown Link"
               icon={Icon.Link}
               content={`[${card.name} (${card.library})](${card.upstreamUrl})`}
-              shortcut={{ modifiers: ["cmd", "opt"], key: "l" }}
+              shortcut={{ modifiers: ["cmd", "ctrl"], key: "l" }}
             />
           </>
         )}
@@ -149,8 +153,9 @@ function copySource(card: Card, read: ReadSource) {
     const source = await read();
     await Clipboard.copy(sourceText(source));
     const files = sourceFiles(source);
+    const copied = files.length === 1 ? files[0].label : `${files.length} files`;
     return {
-      title: `Copied ${files.length === 1 ? files[0].label : `${files.length} files`}`,
+      title: `Copied ${copied}${isCutShort(source) ? ", cut short" : ""}`,
       message: licenceSummary(card),
     };
   });
@@ -158,16 +163,21 @@ function copySource(card: Card, read: ReadSource) {
 
 function pasteSource(card: Card, read: ReadSource) {
   return withToast(`Reading ${card.name}`, READ_FAILED, async () => {
-    const text = sourceText(await read());
+    const source = await read();
     await closeMainWindow();
-    await Clipboard.paste(text);
+    await Clipboard.paste(sourceText(source));
+    if (isCutShort(source)) await showHUD("Pasted, but the source is cut short");
   });
 }
 
 function copyPrompt(card: Card, read: ReadSource) {
   return withToast(`Reading ${card.name}`, READ_FAILED, async () => {
-    await Clipboard.copy(agentPrompt(card, await read()));
-    return { title: "Copied prompt with source", message: licenceSummary(card) };
+    const source = await read();
+    await Clipboard.copy(agentPrompt(card, source));
+    return {
+      title: `Copied prompt with source${isCutShort(source) ? ", cut short" : ""}`,
+      message: licenceSummary(card),
+    };
   });
 }
 

@@ -11,9 +11,12 @@ import {
   categoryTitle,
   categoryTotals,
   filterFor,
+  filterForFramework,
   filterLibrary,
+  frameworkChoices,
   isOffered,
 } from "./lib/filters";
+import { frameworkName, mixesFrameworks } from "./lib/frameworks";
 import { searchLink } from "./lib/links";
 import { openInApp, useMotifApp } from "./lib/motif-app";
 import { dyeFor } from "./lib/pattern";
@@ -51,9 +54,11 @@ export default function SearchComponents({ arguments: args, fallbackText, launch
   );
   const search = useSearch(query, filter);
 
-  const error = search.error ?? categories.error;
+  // Without its counts the dropdown is shorter, but the results are still good.
+  const { error } = search;
   const isLoading = search.isLoading || categories.isLoading;
   const cards = error ? [] : (search.data ?? []).map(cardFromResult);
+  const isMixed = mixesFrameworks(cards);
   const dyes = new Map(categories.data?.sources.map((source) => [source.id, source.dye]));
   const reload = () => {
     categories.revalidate();
@@ -109,7 +114,7 @@ export default function SearchComponents({ arguments: args, fallbackText, launch
           id={card.id}
           content={tile(card, dyeFor(sourceIdOf(card.id), dyes.get(sourceIdOf(card.id))), card.id === selected)}
           title={card.name}
-          subtitle={card.library}
+          subtitle={[card.library, isMixed && frameworkName(card.framework)].filter(Boolean).join(" · ")}
           quickLook={card.preview ? { path: card.preview, name: card.name } : undefined}
           accessory={card.favourite ? FAVOURITE : licenceAccessory(card)}
           actions={
@@ -186,7 +191,7 @@ function emptyText(query: string, filter: string, noLibraries: boolean) {
     };
   }
   if (!query.trim() && filter === FAVOURITES) {
-    return { icon: Icon.Star, title: "No Favourites Yet", description: "Press ⌘⇧F on a component to keep it here." };
+    return { icon: Icon.Star, title: "No Favourites Yet", description: "Press ⇧⌘F on a component to keep it here." };
   }
   if (!query.trim() && filter === CLIPS) {
     return {
@@ -227,6 +232,18 @@ function FilterDropdown({
         {/* Raycast needs an item for the current value, also before its library has loaded. */}
         {!isOffered(value, counts) && <Grid.Dropdown.Item title="Loading…" value={value} />}
       </Grid.Dropdown.Section>
+      {counts && frameworkChoices(counts).length > 0 && (
+        <Grid.Dropdown.Section title="Frameworks">
+          {frameworkChoices(counts).map(({ framework, count }) => (
+            <Grid.Dropdown.Item
+              key={framework}
+              title={`${frameworkName(framework) ?? "Unknown Framework"} (${count})`}
+              value={filterForFramework(framework)}
+              icon={Icon.Code}
+            />
+          ))}
+        </Grid.Dropdown.Section>
+      )}
       {counts && (
         <Grid.Dropdown.Section title="Categories">
           {categoryTotals(counts).map(([category, count]) => (

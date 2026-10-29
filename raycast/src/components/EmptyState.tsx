@@ -2,8 +2,11 @@ import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences } f
 import { ReactNode } from "react";
 import { errorText } from "../lib/cli";
 import { EngineNotFoundError } from "../lib/engine";
+import { INSTALL_GUIDE } from "../lib/links";
 
-const INSTALL_GUIDE = "https://github.com/yosofbadr/motif#install";
+export const RetryAction = ({ onRetry }: { onRetry: () => void }) => (
+  <Action title="Try Again" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={onRetry} />
+);
 
 /** What a view shows instead of items: what went wrong, or what to do next. */
 export function EmptyState({
@@ -25,14 +28,6 @@ export function EmptyState({
   /** Actions for the next step. */
   children?: ReactNode;
 }) {
-  const retry = (
-    <Action
-      title="Try Again"
-      icon={Icon.ArrowClockwise}
-      shortcut={Keyboard.Shortcut.Common.Refresh}
-      onAction={onRetry}
-    />
-  );
   if (!error) {
     return (
       <View
@@ -42,7 +37,26 @@ export function EmptyState({
         actions={
           <ActionPanel>
             {children}
-            {retry}
+            <RetryAction onRetry={onRetry} />
+          </ActionPanel>
+        }
+      />
+    );
+  }
+
+  const preferences = (
+    <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+  );
+  if (error instanceof EngineNotFoundError && error.misconfigured) {
+    return (
+      <View
+        icon={Icon.Gear}
+        title="Motif Command Is Wrong"
+        description={`${error.message}\nCorrect it, or leave it empty to find motif automatically.`}
+        actions={
+          <ActionPanel>
+            {preferences}
+            <RetryAction onRetry={onRetry} />
           </ActionPanel>
         }
       />
@@ -62,8 +76,8 @@ export function EmptyState({
       actions={
         <ActionPanel>
           {missing && <Action.OpenInBrowser title="Open Install Guide" url={INSTALL_GUIDE} />}
-          {retry}
-          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          <RetryAction onRetry={onRetry} />
+          {preferences}
         </ActionPanel>
       }
     />

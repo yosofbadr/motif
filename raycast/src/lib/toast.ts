@@ -1,5 +1,7 @@
-import { Toast, showToast } from "@raycast/api";
+import { Toast, open, openExtensionPreferences, showToast } from "@raycast/api";
 import { errorText } from "./cli";
+import { EngineNotFoundError } from "./engine";
+import { INSTALL_GUIDE } from "./links";
 
 /** What to say when the work is done. Nothing when the result speaks for itself: the toast then goes away. */
 type Outcome = { title: string; message?: string } | void;
@@ -17,5 +19,10 @@ export async function withToast(doing: string, failed: string, work: () => Promi
     toast.style = Toast.Style.Failure;
     toast.title = failed;
     toast.message = errorText(error);
+    if (error instanceof EngineNotFoundError) {
+      toast.primaryAction = error.misconfigured
+        ? { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() }
+        : { title: "Open Install Guide", onAction: () => open(INSTALL_GUIDE) };
+    }
   }
 }

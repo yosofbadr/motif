@@ -1,6 +1,6 @@
 # Motif for Raycast
 
-Needs the [`motif` command](../README.md#install). With the Mac app installed, components and shortlists open there. Without it, they open in the browser gallery.
+Needs the `motif` command. [Install it](https://github.com/yosofbadr/motif#install), and the extension finds it by itself. If it does not, set Motif Command in the extension's preferences to the path that `which motif` prints. With the Mac app installed, components and shortlists open there. Without it, they open in the browser gallery.
 
 | Command            | What it does                                                               |
 | ------------------ | -------------------------------------------------------------------------- |
@@ -13,15 +13,16 @@ Needs the [`motif` command](../README.md#install). With the Mac app installed, c
 
 ## Shortcuts
 
-| Search Components     |     |
-| --------------------- | --- |
-| Copy source           | ⌘⇧C |
-| Copy prompt for agent | ⌘⇧A |
-| Add to favourites     | ⌘⇧F |
-| Paste source          | ⌘⇧V |
-| Open demo             | ⌘D  |
+| Search Components      |     |
+| ---------------------- | --- |
+| Copy Source            | ⇧⌘C |
+| Copy Prompt for Agent  | ⇧⌘A |
+| Add to Favourites      | ⇧⌘F |
+| Open Source on the Web | ⇧⌘L |
+| Paste Source           | ⇧⌘V |
+| Open Demo Page         | ⌘O  |
 
-The rest are in the action menu (⌘K).
+The first four are the same in the Mac app. The rest are in the action menu (⌘K).
 
 ## Develop
 

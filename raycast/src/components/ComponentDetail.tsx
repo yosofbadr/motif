@@ -1,11 +1,13 @@
 import { Detail } from "@raycast/api";
 import { errorText, useMotif } from "../lib/cli";
+import { frameworkName } from "../lib/frameworks";
 import { imageMarkdown } from "../lib/images";
 import { licenceStanding } from "../lib/licence";
 import { plain } from "../lib/prompt";
 import { LICENCE_COLORS } from "../lib/tile";
 import type { Card, InspectResponse } from "../lib/types";
 import { ComponentActions } from "./ComponentActions";
+import { RetryAction } from "./EmptyState";
 
 const { Label, Link, Separator, TagList } = Detail.Metadata;
 
@@ -42,6 +44,7 @@ export function ComponentDetail({ card, onChange }: { card: Card; onChange?: () 
         <ComponentActions
           card={current}
           within="details"
+          before={error && <RetryAction onRetry={revalidate} />}
           onChange={() => {
             revalidate();
             onChange?.();
@@ -73,7 +76,7 @@ function InspectMetadata({ data }: { data: InspectResponse }) {
   const exported = data.api.exports.map(({ name }) => name);
   return (
     <>
-      <Label title="Framework" text={`${data.framework.value} · ${data.language}`} />
+      <Label title="Framework" text={`${frameworkName(data.framework.value) ?? "Unknown"} · ${data.language}`} />
       {data.styling.length > 0 && <Label title="Styling" text={data.styling.join(", ")} />}
       {engines.length > 0 && <Tags title="Animation" values={engines} />}
       <Label title="Dependencies" text={runtime.join(", ") || "None"} />

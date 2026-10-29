@@ -1,3 +1,5 @@
+export const INSTALL_GUIDE = "https://github.com/yosofbadr/motif#install";
+
 /** Deep links that Motif.app opens. The app's bundle id is `com.yosofbadr.motif`. */
 
 /** The id keeps its slash: `motif://component/react-bits/tilted-card`. */

@@ -6,6 +6,9 @@
   "icon": "icon.png",
   "author": "yosofbadr",
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "categories": [
     "Developer Tools",
     "Design Tools"

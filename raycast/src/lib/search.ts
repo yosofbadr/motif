@@ -1,3 +1,4 @@
+import { EngineNotFoundError } from "./engine";
 import { filterArgs, filterParams } from "./filters";
 import type { SearchResponse, SearchResult } from "./types";
 
@@ -18,6 +19,9 @@ interface Connection {
 /** A row of the server's `/api/search`, where it differs from the CLI's. */
 type Row = Omit<SearchResult, "preview" | "poster"> & { clipPath: string | null; posterPath: string | null };
 
+/** Starting the server can take seconds to fail, so a failure is not repeated on every key press. */
+const RETRY_AFTER = 30_000;
+
 /**
  * Search as you type. A new `motif` process takes about half a second to
  * answer, most of it loading the search model, so searches go to the server
@@ -25,17 +29,29 @@ type Row = Omit<SearchResult, "preview" | "poster"> & { clipPath: string | null;
  */
 export function createSearch({ start, run }: Connection) {
   let server: Promise<string> | undefined;
+  let retryAt = 0;
+
+  const startServer = () =>
+    start().catch((error) => {
+      server = undefined;
+      retryAt = Date.now() + RETRY_AFTER;
+      throw error;
+    });
 
   return async (request: SearchRequest, signal?: AbortSignal): Promise<SearchResponse> => {
-    try {
-      server ??= start();
-      return await ask(await server, request, signal);
-    } catch (error) {
-      if (signal?.aborted) throw error;
-      // It stops after 30 idle minutes, and an update of motif replaces it.
-      server = undefined;
-      return run(searchArgs(request), { signal });
+    if (server || Date.now() >= retryAt) {
+      const asked = (server ??= startServer());
+      try {
+        return await ask(await asked, request, signal);
+      } catch (error) {
+        // Without an engine the CLI cannot answer either.
+        if (signal?.aborted || error instanceof EngineNotFoundError) throw error;
+        // It stops after 30 idle minutes, and an update of motif replaces it.
+        // A newer search may have found the new one already.
+        if (server === asked) server = undefined;
+      }
     }
+    return run(searchArgs(request), { signal });
   };
 }
 

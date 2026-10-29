@@ -1,6 +1,9 @@
 import { Color, LaunchType, launchCommand } from "@raycast/api";
 import path from "node:path";
 import { motif } from "./cli";
+import { imageMarkdown } from "./images";
+import { licenceSummary } from "./licence";
+import { plain } from "./prompt";
 import type { Shortlist, ShortlistItem } from "./types";
 
 /** Proposals and your own shortlists. Choices an agent made alone are listed apart, as agent picks. */
@@ -48,4 +51,29 @@ export function statusTag({ status, decidedBy, origin }: Shortlist): { value: st
   if (status === "rejected") return { value: "Rejected", color: Color.Red };
   if (decidedBy === "agent") return { value: "Agent Chose", color: Color.Blue };
   return { value: origin === "agent-choice" ? "You Changed It" : "You Picked", color: Color.Green };
+}
+
+/** An agent's pick in full: what it chose and why, and what it passed over. */
+export function pickMarkdown(pick: Shortlist): string {
+  const choice = pickedItem(pick);
+  const others = pick.items.filter((item) => item !== choice);
+  return [
+    choice && imageMarkdown(choice.preview ?? choice.poster, { width: 360, height: 200 }),
+    choice && `### ${plain(choice.name)}, ${plain(choice.library)}`,
+    pick.task && `**Task:** ${plain(pick.task)}`,
+    choice?.reason && `**Why:** ${plain(choice.reason)}`,
+    pick.decidedBy === "user"
+      ? `**You changed this pick.**${pick.note ? ` Your note: ${plain(pick.note)}` : ""}`
+      : `Chosen by ${plain(authorOf(pick))}.`,
+    choice && `${plain(licenceSummary(choice))}.`,
+    others.length > 0 && "**Alternatives it passed over**",
+    others
+      .map(({ position, name, library, reason }) => {
+        const why = reason ? `: ${plain(reason)}` : "";
+        return `${position}. ${plain(name)} (${plain(library)})${why}`;
+      })
+      .join("\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 }

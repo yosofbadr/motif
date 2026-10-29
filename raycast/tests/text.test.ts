@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { ALL, FAVOURITES, categoryTitle, filterArgs, filterFor, filterLibrary, isOffered } from "../src/lib/filters";
+import {
+  ALL,
+  FAVOURITES,
+  categoryTitle,
+  filterArgs,
+  filterFor,
+  filterForFramework,
+  filterLibrary,
+  isOffered,
+} from "../src/lib/filters";
+import { mixesFrameworks } from "../src/lib/frameworks";
 import { licenceInstruction, licenceSummary } from "../src/lib/licence";
 import { componentLink, searchLink } from "../src/lib/links";
-import { agentPrompt, codeBlock, sourceText } from "../src/lib/prompt";
+import { agentPrompt, codeBlock, plain, sourceText } from "../src/lib/prompt";
 import type { Card } from "../src/lib/types";
 
 const card: Card = {
@@ -10,6 +20,7 @@ const card: Card = {
   name: "TiltedCard",
   library: "react-bits",
   description: null,
+  framework: "react",
   license: "MIT",
   licenseRestricted: false,
   engines: [],
@@ -57,6 +68,16 @@ describe("prompt", () => {
     expect(prompt).not.toContain("logo.png");
   });
 
+  it("warns the agent when the source is cut short", () => {
+    const cut = { ...source, files: [{ label: "Card.tsx", content: "a", truncated: true }] };
+    expect(agentPrompt(card, cut)).toContain("cut short");
+    expect(agentPrompt(card, source)).not.toContain("cut short");
+  });
+
+  it("keeps a picture in someone else's text from loading", () => {
+    expect(plain("![x](https://example.com/x.png)")).toBe("\\!\\[x\\](https://example.com/x.png)");
+  });
+
   it("fences code so that the code cannot close the fence", () => {
     expect(codeBlock("````", "md")).toBe("`````md\n````\n`````");
   });
@@ -79,6 +100,7 @@ describe("filters", () => {
     expect(filterArgs(FAVOURITES)).toEqual(["--favourites"]);
     expect(filterArgs(filterFor("magicui", "text"))).toEqual(["--library", "magicui", "--category", "text"]);
     expect(filterArgs(filterFor("", "text"))).toEqual(["--category", "text"]);
+    expect(filterArgs(filterForFramework("vue"))).toEqual(["--framework", "vue"]);
   });
 
   it("knows the library of a filter", () => {
@@ -93,8 +115,25 @@ describe("filters", () => {
     expect(isOffered(filterFor("react-bits"), counts)).toBe(false);
   });
 
+  it("offers frameworks only when there are several", () => {
+    const vue = filterForFramework("vue");
+    const only = [{ framework: "vue", count: 1 }];
+    expect(isOffered(vue, { ...counts, frameworks: [{ framework: "react", count: 2 }, ...only] })).toBe(true);
+    expect(isOffered(vue, { ...counts, frameworks: only })).toBe(false);
+    expect(isOffered(vue, counts)).toBe(false);
+    expect(filterLibrary(vue)).toBeUndefined();
+  });
+
   it("titles categories", () => {
     expect(categoryTitle("background")).toBe("Backgrounds");
     expect(categoryTitle("data-display")).toBe("Data Display");
+  });
+});
+
+describe("frameworks", () => {
+  it("tells apart a list with several, and leaves a list with one alone", () => {
+    expect(mixesFrameworks([{ framework: "react" }, { framework: "vue" }])).toBe(true);
+    expect(mixesFrameworks([{ framework: "vue" }, { framework: "vue" }])).toBe(false);
+    expect(mixesFrameworks([])).toBe(false);
   });
 });

@@ -20,6 +20,8 @@ export class MotifError extends Error {
   constructor(
     message: string,
     readonly hint?: string,
+    /** motif's own code for the failure, such as `NOT_FOUND`. */
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -33,7 +35,7 @@ export function errorText(error: unknown): string {
 interface Envelope<T> {
   ok: boolean;
   data: T;
-  error?: { message: string; hint?: string };
+  error?: { message: string; hint?: string; code?: string };
 }
 
 const COMMAND_KEY = "motif-command-path";
@@ -78,7 +80,10 @@ export async function motif<T>(
         if (error?.name === "AbortError") return reject(error);
         const envelope = parseEnvelope<T>(stdout);
         if (envelope?.ok) return resolve(envelope.data);
-        if (envelope?.error) return reject(new MotifError(envelope.error.message, envelope.error.hint));
+        if (envelope?.error) {
+          const { message, hint, code } = envelope.error;
+          return reject(new MotifError(message, hint, code));
+        }
         // No answer at all: motif may have moved or been rebuilt, so look for it again next time.
         forgetEngine();
         if (error?.killed) return reject(new MotifError(`motif did not answer within ${timeout / 1000} seconds.`));
