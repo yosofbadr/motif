@@ -21,6 +21,14 @@
   }
   try { document.cookie; } catch { try { Object.defineProperty(document, "cookie", { get: () => "", set: () => {}, configurable: true }); } catch {} }
   if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.classList.add("dark");
+  // The window around the page cannot see keys pressed in here. It uses F and Escape, so they are passed on when the component has no use for them.
+  addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !/^(f|escape)$/i.test(e.key)) return;
+    const target = e.composedPath()[0];
+    if (e.key !== "Escape" && (target.isContentEditable || target.matches?.("input, textarea, select"))) return;
+    e.preventDefault();
+    parent.postMessage({ type: "motif:key", key: e.key }, "*");
+  });
   addEventListener("error", (e) => { try { parent.postMessage({ type: "motif:error", message: String(e.message || e.error) }, "*"); } catch {} });
   addEventListener("unhandledrejection", (e) => { try { parent.postMessage({ type: "motif:error", message: String(e.reason && e.reason.message || e.reason) }, "*"); } catch {} });
 </script>
@@ -730,6 +738,8 @@ button {
 }
 
 </style>
+<style>:root { --color-zinc-950: #0a0a0a; } html, body { background: light-dark(#ffffff, #0a0a0a) !important; }</style>
+<style>.tile { width: .98em !important; }</style>
 </head>
 <body class="bg-background text-foreground antialiased">
 <div id="root"></div>
@@ -978,7 +988,7 @@ function SplitFlapText({
 // motif-mount.jsx
 import * as React from "react";
 import { createRoot } from "react-dom/client";
-var samples = JSON.parse('{"text":"Split Flap Text","children":"Split Flap Text"}', (key, value) => value && value.$ === "noop" ? () => {
+var samples = JSON.parse('{"text":"Try it first","length":12,"tileClassName":"tile"}', (key, value) => value && value.$ === "noop" ? () => {
 } : value);
 var post = (message) => {
   try {
@@ -1022,6 +1032,7 @@ addEventListener("message", (event) => {
   const data = event.data || {};
   if (data.type === "motif:theme") document.documentElement.classList.toggle("dark", data.theme === "dark");
   if (data.type === "motif:replay") mount();
+  if (data.type === "motif:props") { Object.assign(samples, data.props); root.render(React.createElement(Boundary)); }
 });
 mount();
 post({ type: "motif:ready" });
