@@ -15,7 +15,6 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { flips, patternPath } from '../js/pattern.js';
 
 const site = path.resolve(import.meta.dirname, '..');
 const bin = path.resolve(site, '../dist/cli/bin.js');
@@ -23,35 +22,51 @@ const flag = process.argv.indexOf('--home');
 const home = flag > 0 ? path.resolve(process.argv[flag + 1]) : path.join(os.tmpdir(), 'motif-site-index');
 
 /** Only libraries whose licence lets the site publish copies of their code. */
-const LIBRARIES = ['magicui', 'motion-primitives', 'libraries-dev', 'kokonutui'];
-
-/** Runs in the big loop at the top. */
-const HERO = 'kokonutui/liquid-slider';
+const LIBRARIES = ['motion-primitives', 'libraries-dev', 'kokonutui'];
 
 /**
- * Each of these finishes "Find one that". The build stops unless Motif's own
- * search puts the component first for that phrase. `zoom` enlarges components
- * that are small on a page of their own.
+ * The works, in the order they hang. `view` is the part of the component's page
+ * to show, as in an SVG viewBox, and `page` the size of that page when it is
+ * larger. `place` is the class that gives the work its spot on the wall.
  */
-const PHRASES = [
-  { phrase: 'flips like a departure board', id: 'kokonutui/split-flap-text', zoom: 1.35 },
-  { phrase: 'turns like a page', id: 'kokonutui/page-flip' },
-  { phrase: 'breaks like glass', id: 'kokonutui/break-glass-button', zoom: 1.25 },
-  { phrase: 'counts up', id: 'magicui/number-ticker', zoom: 1.6 },
-  { phrase: 'celebrates', id: 'magicui/confetti' },
+const HERO = { id: 'kokonutui/split-flap-text', view: '46.5 72 607 56', page: '700 200', props: { text: 'Try it first', length: 12, tileClassName: 'tile' } };
+
+/** The build stops unless Motif's own search puts the component first for its phrase. */
+const WORKS = [
+  { id: 'kokonutui/page-flip', phrase: 'turns like a page', view: '0 0 500 712', place: 'page' },
+  { id: 'kokonutui/break-glass-button', phrase: 'breaks like glass', view: '80 64 400 372', page: '560 500', place: 'glass' },
 ];
 
-/** The shortlist section. The reply on the page is the server's own. */
+/** The shortlist. The build stops unless an agent can find and propose these three. */
 const PROPOSAL = {
   queries: ['thinking indicator', 'AI thinking text shimmer'],
   task: 'thinking state for the chat panel',
   options: [
-    { id: 'motion-primitives/text-shimmer-wave', reason: 'A slow wave of light. The quietest of the three.', zoom: 2.3 },
-    { id: 'kokonutui/ai-text-loading', reason: 'The words change, so a long wait looks alive.', zoom: 2.3 },
-    { id: 'libraries-dev/thinking-orb', reason: 'A shape, not words. Fits next to an avatar.', zoom: 5 },
+    { id: 'motion-primitives/text-shimmer-wave', reason: 'A slow wave of light. The quietest of the three.', view: '0 0 300 130' },
+    { id: 'kokonutui/ai-text-loading', reason: 'The words change, so a long wait looks alive.', view: '0 0 300 130' },
+    { id: 'libraries-dev/thinking-orb', reason: 'A shape, not words. Fits next to an avatar.', view: '0 0 300 130' },
   ],
 };
-const COMPONENTS = [HERO, ...PHRASES.map(({ id }) => id), ...PROPOSAL.options.map(({ id }) => id)];
+/** Every page takes the site's ground, whatever its library uses, so no edge shows on the wall. */
+const GROUND = '<style>:root { --color-zinc-950: #0a0a0a; } html, body { background: light-dark(#ffffff, #0a0a0a) !important; }</style>';
+
+/** The hero shows words of its own, and changes them when the site sends more. */
+function withProps(html, props) {
+  const edits = [
+    [/JSON\.parse\('[^\n]*?', \(key, value\)/, `JSON.parse('${JSON.stringify(props)}', (key, value)`],
+    ['if (data.type === "motif:replay") mount();', '$&\n  if (data.type === "motif:props") { Object.assign(samples, data.props); root.render(React.createElement(Boundary)); }'],
+  ];
+  // Wide enough for a W in the fonts a visitor is likely to have.
+  edits.push(['</head>', '<style>.tile { width: .98em !important; }</style>\n</head>']);
+  for (const [find, put] of edits) {
+    const edited = html.replace(find, put);
+    if (edited === html) throw new Error('The rendered page has changed, so the hero cannot set its words.');
+    html = edited;
+  }
+  return html;
+}
+
+const COMPONENTS = [HERO, ...WORKS, ...PROPOSAL.options].map(({ id }) => id);
 
 const run = promisify(execFile);
 const motif = (...args) => run(process.execPath, [bin, '--home', home, ...args], { maxBuffer: 1 << 26 });
@@ -75,13 +90,15 @@ const sample = await Promise.all(
     const [facts] = await Promise.all([json('inspect', id), motif('render', id, '--out', page)]);
     if (facts.license?.spdx !== 'MIT') throw new Error(`${id} is ${facts.license?.name}, so the site cannot publish its code.`);
     const { name } = library(facts.source.id);
-    const html = fs.readFileSync(page, 'utf8').replace('<head>', `<head>\n<!-- ${facts.name} from ${name}, MIT. Notices: LICENCES.txt -->\n<meta name="robots" content="noindex">`);
-    fs.writeFileSync(page, html);
-    return { id, name: facts.name, library: name, dye: library(facts.source.id).dye };
+    const html = fs.readFileSync(page, 'utf8')
+      .replace('<head>', `<head>\n<!-- ${facts.name} from ${name}, MIT. Notices: LICENCES.txt -->\n<meta name="robots" content="noindex">`)
+      .replace('</head>', `${GROUND}\n</head>`);
+    fs.writeFileSync(page, id === HERO.id ? withProps(html, HERO.props) : html);
+    return { id, name: facts.name, library: name };
   }),
 );
 
-for (const { phrase, id } of PHRASES) {
+for (const { phrase, id } of WORKS) {
   const [first] = (await json('search', phrase, '-n', '1')).results;
   if (first?.id !== id) throw new Error(`"${phrase}" now finds ${first?.id} first, not ${id}.`);
 }
@@ -97,7 +114,7 @@ const tailwind = fs.readFileSync(path.resolve(site, '../node_modules/tailwindcss
 notices.push(`Tailwind CSS\nhttps://github.com/tailwindlabs/tailwindcss\nUsed here: the styles compiled into each page\n\n${tailwind}\n`);
 write('sample/LICENCES.txt', `The pages and source files in this folder contain code from these projects.\n\n${notices.join(`\n${'-'.repeat(72)}\n\n`)}`);
 
-// A real session with the MCP server: search, propose, pick, read the decision.
+// A real session with the MCP server: search, then propose.
 const client = new Client({ name: 'claude-code', version: '1.0.0' });
 await client.connect(new StdioClientTransport({ command: process.execPath, args: [bin, '--home', home, 'mcp', '--no-record'], stderr: 'ignore' }));
 const call = async (name, args) => {
@@ -108,60 +125,41 @@ const found = new Set();
 for (const query of PROPOSAL.queries) for (const { id } of (await call('search_components', { query })).results) found.add(id);
 const missing = PROPOSAL.options.filter(({ id }) => !found.has(id));
 if (missing.length) throw new Error(`The searches do not find ${missing.map(({ id }) => id).join(', ')}.`);
-const { shortlist } = await call('propose_options', { task: PROPOSAL.task, options: PROPOSAL.options });
-await motif('shortlist', 'pick', String(shortlist.id), '1');
-const decision = (await call('get_shortlist', { id: shortlist.id })).next;
+await call('propose_options', { task: PROPOSAL.task, options: PROPOSAL.options.map(({ id, reason }) => ({ id, reason })) });
 await client.close();
-const [first] = PROPOSAL.options;
+
 const component = (id) => sample.find((item) => item.id === id);
-if (!decision.includes(first.id) || !decision.includes(component(first.id).name)) throw new Error(`get_shortlist now says: ${decision}`);
-/** What the server says for each option: only the id and name differ. */
-const reply = (id) => decision.replace(first.id, id).replace(component(first.id).name, component(id).name);
-
-/** Single cells, so each can turn. The arcs that make the loop are marked, to carry its colour. */
-const LOOP = [[0, 1], [1, 0]];
-const ARCS = [['M1 0a1 1 0 0 1-1 1', 'M2 1a1 1 0 0 0-1 1'], ['M1 0a1 1 0 0 0 1 1', 'M0 1a1 1 0 0 1 1 1']];
-/** Which arc of each loop cell faces the middle. */
-const INNER = [[1, 1], [0, 0]];
-const cells = (columns, rows, [left, top], seed) => {
-  const random = flips(seed, columns * rows);
-  return random.map((flip, i) => {
-    const [x, y] = [i % columns, Math.floor(i / columns)];
-    const [row, column] = [y - top + 1, x - left + 1];
-    const loop = LOOP[row]?.[column];
-    const arcs = ARCS[loop ?? flip].map((d, n) => `<path${loop !== undefined && INNER[row][column] === n ? ' class="loop"' : ''} d="${d}"/>`);
-    const distance = Math.round(Math.hypot(x - left + 0.5, y - top + 0.5) * 10) / 10;
-    return `<g transform="translate(${x * 2} ${y * 2})"><g style="--n:${distance}"><path class="hold" d="M0 0h2v2H0z"/>${arcs.join('')}</g></g>`;
-  }).join('');
+const live = ({ id, view, page }, still = '') => {
+  const [, , width, height] = view.split(' ');
+  return `<div class="live" style="--w:${width};--h:${height}" data-id="${id}" data-name="${escape(component(id).name)}" data-view="${view}"${page ? ` data-page="${page}"` : ''}>${still}</div>`;
 };
-const pattern = (id, columns, rows) => `<svg viewBox="0 0 ${columns * 2} ${rows * 2}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="${patternPath(id, columns, rows)}"/></svg>`;
-
-const phrase = ({ phrase, id, zoom = 1 }, i) => {
-  const { name, library, dye } = component(id);
-  return `
-          <li><button type="button" aria-pressed="${i === 0}" data-dye="${dye}" data-id="${id}" data-zoom="${zoom}" data-name="${escape(name)}" data-library="${library}">${phrase}</button></li>`;
-};
-const candidate = ({ id, reason, zoom }) => {
-  const { name, library } = component(id);
-  return `
-        <li class="candidate">
-          <div class="art"><svg viewBox="0 0 4 4" aria-hidden="true">${cells(2, 2, [1, 1], id)}</svg>
-            <div class="live" data-id="${id}" data-zoom="${zoom}" data-name="${escape(name)}"></div></div>
-          <h3>${escape(name)}</h3>
-          <p>${escape(reason)}</p>
-          <button type="button" data-reply="${escape(reply(id))}" aria-label="Pick this one, ${escape(name)}">Pick this one</button>
-          <small>${library}, MIT licence</small>
-        </li>`;
-};
-const entry = ({ id, name, website, license, dye }) => `
-        <li data-dye="${dye}"><a href="${website}">${pattern(id, 4, 3)}<b>${escape(name)}</b><span>${escape(license)}</span></a></li>`;
+const label = ({ id }, line) => `<h3>${escape(component(id).name)}</h3>
+          <p>${component(id).library}, MIT licence</p>
+          <p>${line}</p>`;
 
 const parts = {
-  field: `<svg viewBox="0 0 14 10" aria-hidden="true">${cells(7, 5, [4, 3], 'motif')}</svg>`,
-  phrases: PHRASES.map(phrase).join(''),
-  swatch: pattern(PHRASES[0].id, 6, 5),
-  candidates: PROPOSAL.options.map(candidate).join(''),
-  libraries: catalog.map(entry).join(''),
+  hero: `
+      ${live(HERO, '<img src="board.webp" width="2428" height="224" alt="A split-flap board that reads: try it first">')}
+      <div class="label">
+          ${label(HERO, `<label for="words">Put your own words on it</label>
+          <input id="words" maxlength="${HERO.props.length}" placeholder="Up to ${HERO.props.length} characters" autocomplete="off" spellcheck="false">`)}
+      </div>`,
+  works: WORKS.map((work) => `
+      <figure class="wall work ${work.place}">
+        ${live(work)}
+        <figcaption class="label">
+          ${label(work, `“${escape(work.phrase)}”`)}
+        </figcaption>
+      </figure>`).join(''),
+  three: PROPOSAL.options.map((option) => `
+        <li>
+          ${live(option)}
+          <div class="label">
+          ${label(option, escape(option.reason))}
+          </div>
+        </li>`).join(''),
+  libraries: catalog.map(({ name, website }) => `
+        <li><a href="${website}">${escape(name)}</a></li>`).join(''),
 };
 let page = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
 for (const [name, html] of Object.entries(parts)) {

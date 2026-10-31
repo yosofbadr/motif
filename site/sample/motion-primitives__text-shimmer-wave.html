@@ -21,6 +21,14 @@
   }
   try { document.cookie; } catch { try { Object.defineProperty(document, "cookie", { get: () => "", set: () => {}, configurable: true }); } catch {} }
   if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.classList.add("dark");
+  // The window around the page cannot see keys pressed in here. It uses F and Escape, so they are passed on when the component has no use for them.
+  addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !/^(f|escape)$/i.test(e.key)) return;
+    const target = e.composedPath()[0];
+    if (e.key !== "Escape" && (target.isContentEditable || target.matches?.("input, textarea, select"))) return;
+    e.preventDefault();
+    parent.postMessage({ type: "motif:key", key: e.key }, "*");
+  });
   addEventListener("error", (e) => { try { parent.postMessage({ type: "motif:error", message: String(e.message || e.error) }, "*"); } catch {} });
   addEventListener("unhandledrejection", (e) => { try { parent.postMessage({ type: "motif:error", message: String(e.reason && e.reason.message || e.reason) }, "*"); } catch {} });
 </script>
@@ -478,6 +486,7 @@ html, body { height: 100%; margin: 0; }
 }
 
 </style>
+<style>:root { --color-zinc-950: #0a0a0a; } html, body { background: light-dark(#ffffff, #0a0a0a) !important; }</style>
 </head>
 <body class="bg-background text-foreground antialiased">
 <div id="root"></div>
