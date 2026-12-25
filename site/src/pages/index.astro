@@ -1,0 +1,29 @@
+---
+// The front page: one piece, then the app it came from, then your agent's shortlist, then the piece you picked.
+import Bar from "@/components/Bar.astro"
+import IconLink from "@/components/IconLink.astro"
+import { Stage } from "@/components/Stage"
+import GitHub from "@/icons/github.svg"
+import Layout from "@/layouts/main.astro"
+import { product } from "@/lib/product"
+import "@/styles/stage.css"
+---
+
+<Layout title={`${product.name}. Look up any UI component.`} draft={false}>
+  <div class="absolute inset-x-0 top-0 z-10 side">
+    <Bar />
+  </div>
+  <main>
+    <Stage client:load />
+  </main>
+  <footer class="side flex items-center justify-between pt-7 pb-10">
+    <a href="/">
+      <img src="/logo.svg" width="40" height="40" alt={product.name} />
+    </a>
+    <div class="-mr-2.5">
+      <IconLink href={product.repo} label="GitHub">
+        <GitHub />
+      </IconLink>
+    </div>
+  </footer>
+</Layout>

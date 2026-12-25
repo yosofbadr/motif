@@ -1,5 +1,8 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+# The website: `just site dev`, `just site check`.
+mod site
+
 # Lists the recipes.
 default:
     @just --list

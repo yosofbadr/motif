@@ -1,0 +1,21 @@
+---
+// The logo and name on the left, the icon on the right. The same on every site.
+import IconLink from "@/components/IconLink.astro"
+import GitHub from "@/icons/github.svg"
+import { product } from "@/lib/product"
+---
+
+<header class="flex items-center justify-between pt-[clamp(16px,3svh,28px)]">
+  <a
+    href="/"
+    class="flex items-center gap-3 text-[22px] font-semibold tracking-[-.02em]"
+  >
+    <img src="/logo.svg" width="40" height="40" alt="" />
+    {product.name}
+  </a>
+  <div class="-mr-2.5">
+    <IconLink href={product.repo} label="GitHub" side="bottom">
+      <GitHub />
+    </IconLink>
+  </div>
+</header>

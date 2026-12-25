@@ -1,0 +1,32 @@
+# This site's commands. Recipes call the package.json scripts, which stay the one
+# definition of each task.
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# List the recipes
+default:
+    @just --list
+
+# Install the packages from the lockfile
+setup:
+    pnpm install --frozen-lockfile
+
+# Run the dev server
+[positional-arguments]
+dev *args:
+    pnpm dev "$@"
+
+# Every check this site has: types, then a build
+check: build
+
+# Type-check, then build the static site into dist/
+build:
+    pnpm build
+
+# Serve the last build
+preview:
+    pnpm preview
+
+# Format the source with Prettier
+format:
+    pnpm format
