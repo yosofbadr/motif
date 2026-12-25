@@ -83,9 +83,9 @@
   }
 }
 
-/* Every row of the page lines up on this edge. */
+/* Every row of the page lines up on this edge. The same on every site of mine, so the logo stays put from one to the next. */
 .side {
-  padding-inline: max(clamp(20px, 5vw, 72px), calc((100vw - 1296px) / 2));
+  padding-inline: max(20px, 5vw);
 }
 h2 {
   font-size: clamp(38px, 5vw, 72px);
