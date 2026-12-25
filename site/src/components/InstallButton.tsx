@@ -103,6 +103,12 @@ export function InstallButton() {
             <li key={step}>{step}</li>
           ))}
         </ol>
+        <p className="px-2 pb-1">
+          Want the Mac app too?{" "}
+          <a href={product.app} className="underline underline-offset-4">
+            Build it from GitHub
+          </a>
+        </p>
       </PopoverContent>
     </Popover>
   )

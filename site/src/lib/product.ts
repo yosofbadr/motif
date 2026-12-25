@@ -4,10 +4,11 @@ export const product = {
   line: "All your UI component libraries in one search, for you and your agent.",
   repo: "https://github.com/yosofbadr/motif",
   // What the main button copies, and what to do with it.
-  copy: "git clone https://github.com/yosofbadr/motif.git && cd motif && npm install && npm run build && npm link && motif init && npm run app:install",
+  copy: "npm install -g motif-index && motif gallery",
   steps: [
-    "Open Terminal.",
+    "Open Terminal. You need Git and Node.js 24.11 or later.",
     "Paste the command and press Return.",
-    "Open Motif and add a library.",
+    "Motif opens in your browser. Add a library.",
   ],
+  app: "https://github.com/yosofbadr/motif#install",
 }
