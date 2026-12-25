@@ -41,8 +41,7 @@
     "bench": "tsx scripts/bench.ts",
     "app": "app/build.sh",
     "app:install": "app/build.sh --install",
-    "app:test": "swift test --package-path app",
-    "site:sample": "node site/tools/sample.mjs"
+    "app:test": "swift test --package-path app"
   },
   "keywords": [
     "ui",

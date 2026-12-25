@@ -1,0 +1,28 @@
+---
+// An icon link whose name shows on hover and focus.
+interface Props {
+  href: string
+  label: string
+  /** Where the label appears. */
+  side?: "top" | "bottom"
+}
+const { href, label, side = "top" } = Astro.props
+---
+
+<a
+  {href}
+  aria-label={label}
+  class="group relative grid size-11 place-items-center rounded-lg opacity-80 hover:opacity-100 focus-visible:opacity-100 [&_svg]:size-6"
+>
+  <slot />
+  <span
+    aria-hidden="true"
+    class:list={[
+      "pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-md bg-popover px-2.5 py-1.5 text-sm leading-tight whitespace-nowrap text-popover-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+      "group-last:right-0 group-last:left-auto group-last:translate-x-0",
+      side === "top" ? "bottom-full" : "top-full",
+    ]}
+  >
+    {label}
+  </span>
+</a>

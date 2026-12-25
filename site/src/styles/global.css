@@ -1,0 +1,98 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@font-face { font-family: Geist; src: url("/fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("/fonts/geist-mono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-sans: Geist, system-ui, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Black and white. The only colour on the page is in the components. Every component reads these, so change them here.
+   Keep the "dark" class on <html> only when --background is dark. */
+:root {
+    --background: #fff;
+    --foreground: #0b0b0b;
+    --primary: #0b0b0b;
+    --primary-foreground: #fff;
+    --popover: #0b0b0b;
+    --popover-foreground: #fff;
+    --card: var(--background);
+    --card-foreground: var(--foreground);
+    --secondary: color-mix(in oklab, var(--background), var(--foreground) 10%);
+    --secondary-foreground: var(--foreground);
+    --muted: var(--secondary);
+    --muted-foreground: color-mix(in oklab, var(--foreground), var(--background) 30%);
+    --accent: var(--secondary);
+    --accent-foreground: var(--foreground);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: color-mix(in oklab, var(--background), var(--foreground) 14%);
+    --input: var(--border);
+    --ring: var(--foreground);
+    --radius: 0.8rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+  html {
+    @apply scroll-smooth font-sans motion-reduce:scroll-auto;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1, h2 {
+    @apply text-balance;
+  }
+  p, li {
+    @apply text-pretty;
+  }
+}
+
+/* Every row of the page lines up on this edge. */
+.side {
+  padding-inline: max(clamp(20px, 5vw, 72px), calc((100vw - 1296px) / 2));
+}
+h2 {
+  font-size: clamp(38px, 5vw, 72px);
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+.sr-only {
+  white-space: normal;
+}
