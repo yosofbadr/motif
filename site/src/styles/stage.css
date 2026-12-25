@@ -1,6 +1,6 @@
 /* The wall and its window. Sizes in the window are in cqw, measured from a capture of the real app. */
 .track { height: 470svh; }
-.stage { --side: max(clamp(20px, 5vw, 72px), calc((100vw - 1296px) / 2)); --w: min(1180px, 100vw - 2 * var(--side), (100svh - 176px) / 0.645); position: sticky; top: 0; height: 100svh; min-height: 540px; overflow: clip; }
+.stage { --side: max(20px, 5vw); --w: min(1180px, 100vw - 2 * var(--side), (100svh - 176px) / 0.645); position: sticky; top: 0; height: 100svh; min-height: 540px; overflow: clip; }
 .frame { position: absolute; left: 50%; top: 45%; width: min(760px, 100vw - 2 * var(--side), 84svh); aspect-ratio: 720 / 448; translate: 0 0; margin-left: calc(min(760px, 100vw - 2 * var(--side), 84svh) / -2); margin-top: calc(min(760px, 100vw - 2 * var(--side), 84svh) * -0.3111); visibility: hidden; }
 
 /* Until the script has placed everything: the empty frame and the first words. */
