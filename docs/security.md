@@ -63,7 +63,7 @@ motif has no telemetry and sends no code or queries anywhere.
 | --- | --- | --- |
 | `add` and `update` | The git host or registry | That you fetched the source |
 | `add @name`, or `catalog --directory`, or adding a library in the app or Raycast | ui.shadcn.com | That you downloaded the registry directory, not your search |
-| First `add`, unless semantic search is off | Hugging Face | That you downloaded the model |
+| First `add` with `@huggingface/transformers` installed, unless semantic search is off | Hugging Face | That you downloaded the model |
 | Viewing a rendered component | esm.sh | Package names and versions |
 | Viewing a rendered component | Any host the component names | Its image, font and media requests |
 
