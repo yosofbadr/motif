@@ -638,7 +638,7 @@ export function buildProgram(io: CliIO, state: { exitCode: number; ctx: CliConte
       });
       if (!summary) {
         throw new MotifError('MISSING_TOOL', 'Semantic search is off.', {
-          hint: 'It needs the optional dependency @huggingface/transformers (`npm install -g @huggingface/transformers` next to motif), and MOTIF_SEMANTIC must not be "off".',
+          hint: 'Run `npm install -g @huggingface/transformers`, then `motif embed`. MOTIF_SEMANTIC must not be "off".',
         });
       }
       ctx.ok(summary, () => `${summary.embedded ? `Embedded ${summary.embedded} components. ` : 'Every component has a vector. '}${summary.total} vectors from ${summary.model}.`);

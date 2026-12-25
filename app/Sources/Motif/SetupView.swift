@@ -20,8 +20,8 @@ struct SetupView: View {
             ContentUnavailableView {
                 Label("Install the command line tool", systemImage: "terminal")
             } description: {
-                Text("The app, Raycast and your coding agents share one index, and the motif command keeps it. In the project folder, run:")
-                Text("npm install && npm run build\nnpm link && motif init")
+                Text("The app, Raycast and your coding agents share one index, and the motif command keeps it. In Terminal, run:")
+                Text("npm install -g motif-index")
                     .font(.body.monospaced()).foregroundStyle(.primary).textSelection(.enabled).padding(.top, 4)
             } actions: {
                 Button("Check Again", action: retry).buttonStyle(.borderedProminent)

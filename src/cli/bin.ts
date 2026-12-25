@@ -8,6 +8,13 @@ process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
   return (originalEmit as (...args: unknown[]) => void)(warning, ...rest);
 }) as typeof process.emitWarning;
 
+// Older versions have node:sqlite without FTS5, the full-text search the index uses.
+const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
+if (major < 22 || (major === 22 && minor < 16) || major === 23) {
+  process.stderr.write(`error Motif needs Node.js 24.11 or later, or 22.18 or later on version 22. This is ${process.versions.node}.\n`);
+  process.exit(1);
+}
+
 const { runCli } = await import('./run.js');
 // Setting the exit code does not exit, so the MCP server keeps running until stdin closes.
 process.exitCode = await runCli(process.argv.slice(2), {

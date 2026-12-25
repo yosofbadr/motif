@@ -1,4 +1,4 @@
-<img src="docs/images/icon.svg" width="96" alt="Motif logo">
+<img src="https://raw.githubusercontent.com/yosofbadr/motif/main/docs/images/icon.svg" width="96" alt="Motif logo">
 
 # Motif
 
@@ -17,13 +17,17 @@ Add a library, search for something like "count up when it scrolls into view", t
 
 ## Install
 
-You need macOS 26, Xcode 26, Node.js 22.13 or later, and Git. There is no download yet, so you build it yourself:
+You need Git and Node.js 24.11 or later (22.18 or later on version 22). This installs the `motif` command, which everything else uses:
 
 ```sh
-git clone https://github.com/yosofbadr/motif.git && cd motif
-npm install && npm run build && npm link
-motif init
-npm run app:install
+npm install -g motif-index
+motif gallery
+```
+
+The Mac app has no download yet. With macOS 26 and Xcode 26, you can build and install it:
+
+```sh
+git clone https://github.com/yosofbadr/motif.git && motif/app/build.sh --install
 ```
 
 To connect your coding agent:
@@ -32,11 +36,12 @@ To connect your coding agent:
 motif setup claude-code   # or codex, cursor, opencode
 ```
 
-The Raycast extension isn't in the Store yet. Run `cd raycast && npm install && npm run dev` to load it. It stays in Raycast after you stop the command.
+The Raycast extension isn't in the Store yet. To load it, clone the repo and run `npm install && npm run dev` in its `raycast` folder. It stays in Raycast after you stop the command.
 
 ## Good to know
 
 - Search and your libraries stay on your Mac. Previews load npm packages from esm.sh, so they need a connection.
+- Search matches words. To match by meaning too, run `npm install -g @huggingface/transformers` (about 480 MB), then `motif embed`.
 - Motif never runs a library's scripts or installs its packages. Previews run in a [sandbox](docs/security.md).
 - Only React components run. You can still search Vue, Svelte and Astro ones and read their code.
 - Components keep their own licences, which Motif shows next to the code.

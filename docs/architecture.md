@@ -48,7 +48,7 @@ An id is `<source-id>/<slug>`, such as `magicui/marquee`. When two components in
 
 Every search uses this: `motif search`, `search_components`, the app, Raycast and the gallery. `similar` uses keywords only.
 
-The model is [bge-small-en-v1.5](https://huggingface.co/Xenova/bge-small-en-v1.5), run locally through the optional dependency `@huggingface/transformers` (about 430 MB installed, plus a 34 MB model). It reads each component's name, category, description and tags, not what it looks like. If the package, model or vectors are missing, search falls back to keywords.
+The model is [bge-small-en-v1.5](https://huggingface.co/Xenova/bge-small-en-v1.5), run locally through `@huggingface/transformers` (about 480 MB installed, plus a 34 MB model). A clone installs that package. With the npm install you add it yourself: `npm install -g @huggingface/transformers`, then `motif embed`. It reads each component's name, category, description and tags, not what it looks like. If the package, model or vectors are missing, search falls back to keywords.
 
 Results from one source with the same name and framework are merged as copies. A favourite represents the group first, then a copy with a clip, then the best match. Two different components that share a name are merged too, so check `copies`.
 
