@@ -13,6 +13,7 @@ struct Picture: View {
     @State private var hasStill = false
     @State private var pixels = 0
     @State private var liveURL: URL?
+    @State private var isLive = false
 
     var body: some View {
         ZStack {
@@ -24,7 +25,13 @@ struct Picture: View {
             if isActive, let clip = component.clipPath {
                 ClipView(url: URL(filePath: clip)).aspectRatio(16 / 9, contentMode: .fill)
             } else if isActive, let liveURL {
-                LiveView(url: liveURL, designWidth: StillRenderer.pageSize.width).allowsHitTesting(false)
+                LiveView(url: liveURL, designWidth: StillRenderer.pageSize.width, onReady: { isLive = true }).allowsHitTesting(false)
+                // The page is an empty background until the component's packages arrive, so the picture covers it until then.
+                if !isLive, let image = slot.image {
+                    StillCover(image: image)
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.12))))
+                        .allowsHitTesting(false)
+                }
             }
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
@@ -79,6 +86,7 @@ struct Picture: View {
     /// Waits first, so crossing the grid with the pointer does not start a page per tile.
     private func goLive() async {
         liveURL = nil
+        isLive = false
         guard isActive, component.clipPath == nil, component.renderable, hasStill else { return }
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }

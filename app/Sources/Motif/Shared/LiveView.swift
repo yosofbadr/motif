@@ -17,8 +17,10 @@ struct LiveView: NSViewRepresentable {
     var onBlank: (@MainActor (Bool) -> Void)?
     /// F or Escape, pressed in the page and not used by the component.
     var onKey: (@MainActor (String) -> Void)?
-    /// Pass it by name. A trailing closure would go to the first of these three that is left out.
+    /// Pass it by name. A trailing closure would go to the first of these closures that is left out.
     var onError: (@MainActor (String) -> Void)?
+    /// The component is drawn. Until then the page is an empty background.
+    var onReady: (@MainActor () -> Void)?
 
     func makeNSView(context: Context) -> ScaledWebView {
         let view = ScaledWebView(frame: .zero, configuration: PageHost.configuration())
@@ -34,9 +36,11 @@ struct LiveView: NSViewRepresentable {
         context.coordinator.onError = onError
         context.coordinator.onBlank = onBlank
         context.coordinator.onKey = onKey
+        context.coordinator.onReady = onReady
         view.designWidth = designWidth
         if context.coordinator.shown != Shown(url: url, replay: replay) {
             context.coordinator.shown = Shown(url: url, replay: replay)
+            context.coordinator.readyWait?.cancel()
             view.load(URLRequest(url: url))
         }
     }
@@ -44,6 +48,7 @@ struct LiveView: NSViewRepresentable {
     static func dismantleNSView(_ view: ScaledWebView, coordinator: PageHost) {
         view.stopLoading()
         coordinator.blankCheck?.cancel()
+        coordinator.readyWait?.cancel()
         view.configuration.userContentController.removeAllScriptMessageHandlers()
     }
 
@@ -90,10 +95,12 @@ final class PageHost: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     var onError: (@MainActor (String) -> Void)?
     var onBlank: (@MainActor (Bool) -> Void)?
     var onKey: (@MainActor (String) -> Void)?
+    var onReady: (@MainActor () -> Void)?
     var onNavigation: (@MainActor (WKNavigation?, Bool) -> Void)?
     var shown: LiveView.Shown?
     var opensLinks = false
     fileprivate var blankCheck: Task<Void, Never>?
+    fileprivate var readyWait: Task<Void, Never>?
 
     static func configuration() -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
@@ -107,11 +114,21 @@ final class PageHost: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         let controller = view.configuration.userContentController
         controller.add(host, contentWorld: world, name: "error")
         controller.add(host, contentWorld: world, name: "key")
+        controller.add(host, contentWorld: world, name: "ready")
         controller.addUserScript(WKUserScript(
             source: """
                 addEventListener("message", ({ data }) => {
                   if (data?.type === "motif:error") webkit.messageHandlers.error.postMessage(String(data.message));
                   if (data?.type === "motif:key") webkit.messageHandlers.key.postMessage(String(data.key));
+                  if (data?.type !== "motif:ready") return;
+                  // The page says this before React has drawn anything, so wait for the component's first element.
+                  // No frame callbacks or short timers here: a page in a covered window gets neither.
+                  const root = document.getElementById("root");
+                  let told = false;
+                  const tell = () => { if (!told) webkit.messageHandlers.ready.postMessage(""); told = true; };
+                  if (!root || root.firstElementChild) return tell();
+                  new MutationObserver((_, observer) => { if (root.firstElementChild) { observer.disconnect(); tell(); } }).observe(root, { childList: true });
+                  setTimeout(tell, 1500);
                 });
                 """,
             injectionTime: .atDocumentStart, forMainFrameOnly: true, in: world
@@ -122,6 +139,14 @@ final class PageHost: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         guard let text = message.body as? String else { return }
         if message.name == "error" {
             onError?(String(text.prefix(300)))
+        } else if message.name == "ready" {
+            guard onReady != nil else { return }
+            // The component is in the page now. Its first frame reaches the screen a moment later.
+            readyWait?.cancel()
+            readyWait = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(100))
+                if !Task.isCancelled { self?.onReady?() }
+            }
         } else if let view = message.webView as? ScaledWebView, view.hadRecentInput {
             onKey?(text)
         }
