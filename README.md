@@ -1,21 +1,23 @@
+<img src="docs/images/icon.svg" width="96" alt="Motif logo">
+
 # Motif
 
-Motif is a Mac app for finding UI components. It indexes shadcn registries, Git repositories and folders on your machine, and runs the components it finds so you can try them before you copy the code.
+Find UI components by what they do, and run them before you copy the code. Motif searches shadcn registries, Git repositories and folders on your Mac, for you and your coding agent. See more on the [Motif website](https://motif.yosofbadr.com).
 
-Your coding agent searches the same index. When a choice is a matter of taste, it puts a few candidates on a shortlist and waits for you to pick one.
+![Browsing components in Motif](docs/images/browse.webp)
 
-![Browsing components from three libraries](docs/images/browse.webp)
+## How to use it
 
-- Search by what a component does, such as "count up when it scrolls into view". Keyword and semantic search both run locally.
-- See components running, not recordings of them. Change the example, width and background, and read the props, licence and dependencies. Press F to hide everything but the component.
-- Copy the source, the install command, or a prompt that tells your agent exactly which component to use.
-- Open anything from Raycast.
+Add a library, search for something like "count up when it scrolls into view", then copy the source, the install command or a prompt for your agent.
 
-![Comparing an agent's candidates side by side](docs/images/shortlist.webp)
+- **The Mac app** runs components live. Change the example, width and background, or press F to hide everything else.
+- **Your coding agent** searches the same libraries, with the [MCP server and skill](docs/agents.md). When a choice is a matter of taste, it gives you a shortlist to pick from.
+- **The [Raycast extension](raycast)** searches from anywhere and opens your shortlists.
+- **The `motif` command** does it all from the terminal, and `motif gallery` opens Motif in your browser. See [all commands](docs/cli.md).
 
 ## Install
 
-You need macOS 26, Xcode 26, Node.js 22.13 or later, and Git.
+You need macOS 26, Xcode 26, Node.js 22.13 or later, and Git. There is no download yet, so you build it yourself:
 
 ```sh
 git clone https://github.com/yosofbadr/motif.git && cd motif
@@ -24,58 +26,23 @@ motif init
 npm run app:install
 ```
 
-This installs the `motif` command, then builds the app and copies it to Applications. Choose Add Library in the app to pick a popular library, search the shadcn registry directory, or paste any repository or registry URL.
-
-The command also runs without the app. `motif gallery` opens Motif in a browser, where you can browse, favourite, shortlist and manage libraries.
-
-### Raycast
-
-```sh
-cd raycast && npm install && npm run dev
-```
-
-The extension stays in Raycast after you stop the command. [What it can do](raycast/README.md).
-
-### Coding agents
+To connect your coding agent:
 
 ```sh
 motif setup claude-code   # or codex, cursor, opencode
 ```
 
-This adds the MCP server and a skill, and `--undo` removes them. The app has the same thing under Settings, Coding Agents. An agent can search, look at stills of what it found, check that a component fits your project, and leave the final choice to you.
+The Raycast extension isn't in the Store yet. Run `cd raycast && npm install && npm run dev` to load it. It stays in Raycast after you stop the command.
 
-There is a Claude Code plugin too. [Everything an agent can do](docs/agents.md)
+## Good to know
 
-## From the terminal
+- Search and your libraries stay on your Mac. Previews load npm packages from esm.sh, so they need a connection.
+- Motif never runs a library's scripts or installs its packages. Previews run in a [sandbox](docs/security.md).
+- Only React components run. You can still search Vue, Svelte and Astro ones and read their code.
+- Components keep their own licences, which Motif shows next to the code.
 
-```console
-$ motif add DavidHDev/react-bits
-$ motif add @smoothui                     # any name from the shadcn registry directory
-$ motif search "3d tilt card" -n 2
-$ motif fit react-bits/tilted-card        # what it needs in this project
-$ motif source react-bits/tilted-card --variant ts-tw
-```
+## Develop
 
-[All commands](docs/cli.md)
+You need [just](https://just.systems). Run `just setup` once. `just dev` builds the app and opens it, and `just check` runs every check.
 
-## How it works
-
-A TypeScript engine does the indexing and search, and stores everything in one SQLite database. The command line, MCP server and browser gallery are thin layers over it. The Mac app is SwiftUI. It reads from the engine's local server and makes changes through the command line. [Architecture](docs/architecture.md)
-
-Motif never runs scripts from the libraries you add, and never installs their packages. Component previews run in a sandbox and load npm packages from esm.sh, so they need a connection. [Security](docs/security.md)
-
-Only React components can run. Vue, Svelte and Astro components are searchable, with their code. When your libraries mix frameworks, results name theirs and a filter narrows to one. A component without a demo runs with sample text and data.
-
-## Development
-
-```sh
-npm test               # engine
-npm run app:test       # Mac app
-npm test --prefix raycast
-```
-
-`npm run app` builds `app/build/Motif.app` without installing it.
-
-## Licence
-
-[MIT](LICENSE). The components you find keep their own licences, which Motif shows next to the code.
+[How it works](docs/architecture.md)
