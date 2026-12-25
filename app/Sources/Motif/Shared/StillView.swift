@@ -16,7 +16,9 @@ final class StillSlot {
 struct StillView: NSViewRepresentable {
     let slot: StillSlot
 
-    func makeNSView(context: Context) -> NSView {
+    func makeNSView(context: Context) -> NSView { Self.makeView() }
+
+    static func makeView() -> NSView {
         let view = NSView()
         let layer = CALayer()
         layer.contentsGravity = .resizeAspectFill
@@ -31,4 +33,13 @@ struct StillView: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) { slot.layer = view.layer }
 
     static func dismantleNSView(_ view: NSView, coordinator: ()) { view.layer?.contents = nil }
+}
+
+/// The same picture once more, laid over a page until its component is drawn.
+struct StillCover: NSViewRepresentable {
+    let image: CGImage
+
+    func makeNSView(context: Context) -> NSView { StillView.makeView() }
+
+    func updateNSView(_ view: NSView, context: Context) { view.layer?.contents = image }
 }
