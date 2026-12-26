@@ -1,6 +1,6 @@
 # Pieces
 
-These components come from other open source libraries and are unedited. The website runs them. The licence at the root of this repo does not cover them.
+These components come from other open source libraries, with only import paths adapted where needed. The website runs them. The licence at the root of this repo does not cover them.
 
 | Library | Files | Licence |
 |---|---|---|

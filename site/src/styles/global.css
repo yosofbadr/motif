@@ -83,7 +83,6 @@
   }
 }
 
-/* Every row of the page lines up on this edge. The same on every site of mine, so the logo stays put from one to the next. */
 .side {
   padding-inline: max(20px, 5vw);
 }

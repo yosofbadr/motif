@@ -5,7 +5,6 @@ import { product } from "@/lib/product"
 interface Props {
   title: string
   description?: string
-  /** False once the page is approved. */
   draft?: boolean
 }
 const { title, description = product.line, draft = true } = Astro.props
