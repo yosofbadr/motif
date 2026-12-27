@@ -21,6 +21,7 @@ You need Git and Node.js 24.11 or later (22.18 or later on version 22). This ins
 
 ```sh
 npm install -g motif-index
+npx skills add yosofbadr/motif
 motif gallery
 ```
 
@@ -30,7 +31,7 @@ The Mac app has no download yet. With macOS 26 and Xcode 26, you can build and i
 git clone https://github.com/yosofbadr/motif.git && motif/app/build.sh --install
 ```
 
-To connect your coding agent:
+To connect the MCP server and skill automatically:
 
 ```sh
 motif setup claude-code   # or codex, cursor, opencode
@@ -50,4 +51,4 @@ The Raycast extension isn't in the Store yet. To load it, clone the repo and run
 
 You need [just](https://just.systems). Run `just setup` once. `just dev` builds the app and opens it, and `just check` runs every check.
 
-[How it works](docs/architecture.md)
+[How it works](docs/architecture.md) · More tools by [Yosof Badr](https://yosofbadr.com).
