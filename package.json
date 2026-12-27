@@ -2,6 +2,7 @@
   "name": "motif-index",
   "version": "0.1.1",
   "description": "Search UI components from any shadcn registry, Git repository or folder, and see them run. For you and your coding agent.",
+  "mcpName": "io.github.yosofbadr/motif",
   "author": {
     "name": "Yosof Badr",
     "url": "https://yosofbadr.com"

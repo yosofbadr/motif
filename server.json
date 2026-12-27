@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.yosofbadr/motif",
+  "title": "Motif",
+  "description": "Search UI components from any registry and preview them live, for you and your coding agent.",
+  "repository": {
+    "url": "https://github.com/yosofbadr/motif",
+    "source": "github"
+  },
+  "websiteUrl": "https://motif.yosofbadr.com",
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "motif-index",
+      "version": "0.1.1",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}
