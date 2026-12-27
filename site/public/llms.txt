@@ -1,0 +1,20 @@
+# Motif
+
+> Search UI components from any shadcn registry, Git repository, or local folder, and see them run. Built for developers and AI coding agents.
+
+- Website: https://motif.yosofbadr.com
+- GitHub: https://github.com/yosofbadr/motif
+- npm: https://www.npmjs.com/package/motif-index
+- Author: Yosof Badr (https://yosofbadr.com · https://cv.yosofbadr.com)
+
+## Install
+
+```sh
+npx motif-index
+```
+
+## Capabilities
+
+- Index and search UI components across shadcn registries, Git repositories, and local directories.
+- Live-preview components before installing them into a project.
+- Exposes an MCP (Model Context Protocol) server so AI coding agents can search, compare, and shortlist UI components directly.

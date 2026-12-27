@@ -10,6 +10,29 @@ interface Props {
 const { title, description = product.line, draft = true } = Astro.props
 // The host serves /page, not /page/.
 const address = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), Astro.site)
+const jsonLd = !draft
+  ? {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: "Motif",
+      url: "https://motif.yosofbadr.com",
+      description:
+        "Search and live-preview UI components from any shadcn registry, Git repository, or local folder. Built for developers and AI coding agents via CLI and MCP.",
+      applicationCategory: "DeveloperApplication",
+      operatingSystem: "macOS, Linux, Windows",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      codeRepository: "https://github.com/yosofbadr/motif",
+      downloadUrl: "https://www.npmjs.com/package/motif-index",
+      author: {
+        "@type": "Person",
+        "@id": "https://yosofbadr.com/#yosof",
+        name: "Yosof Badr",
+        url: "https://yosofbadr.com",
+      },
+      keywords:
+        "UI components, shadcn registry search, MCP server, AI coding agents, React component preview, CLI",
+    }
+  : null
 ---
 
 <!doctype html>
@@ -29,8 +52,10 @@ const address = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), Astro.site)
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     {draft && <meta name="robots" content="noindex" />}
+    <link rel="icon" href="/favicon.ico" sizes="48x48 32x32 16x16" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="apple-touch-icon" href="/touch-icon.png" />
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
     {/* Runs before the page is drawn, so the window never shows in place and then drops away. */}
     <script is:inline>
       if (matchMedia("(prefers-reduced-motion: no-preference)").matches)
