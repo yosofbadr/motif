@@ -1,6 +1,4 @@
 ---
-import IconLink from "@/components/IconLink.astro"
-import GitHub from "@/icons/github.svg"
 import { product } from "@/lib/product"
 ---
 
@@ -12,9 +10,4 @@ import { product } from "@/lib/product"
     <img src="/logo.svg" width="40" height="40" alt="" />
     {product.name}
   </a>
-  <div class="-mr-2.5">
-    <IconLink href={product.repo} label="GitHub" side="bottom">
-      <GitHub />
-    </IconLink>
-  </div>
 </header>
