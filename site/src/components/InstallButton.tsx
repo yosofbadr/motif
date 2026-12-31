@@ -65,7 +65,10 @@ export function InstallButton() {
       <PopoverTrigger
         ref={button}
         render={
-          <Button className="h-14 rounded-xl px-6 text-lg font-semibold" />
+          <Button
+            data-umami-event="Install"
+            className="h-14 rounded-xl px-6 text-lg font-semibold"
+          />
         }
       >
         Install {product.name}
@@ -85,6 +88,7 @@ export function InstallButton() {
         <button
           type="button"
           onClick={copy}
+          data-umami-event="Copy Install Command"
           aria-label={`Copy ${product.copy}`}
           className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg bg-popover-foreground px-3.5 py-3 text-popover"
         >
